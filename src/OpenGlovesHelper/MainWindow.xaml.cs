@@ -666,7 +666,7 @@ public partial class MainWindow : Window
         RightCard.Refresh();
         bool steamVr = _controller.SteamVr.IsConnected;
         SteamVrText.Text = (steamVr ? "SteamVR: connected" : (SteamVrService.IsSteamVrRunning() ? "SteamVR: starting…" : "SteamVR: not running"));
-        SteamVrPill.Background = new SolidColorBrush(steamVr ? System.Windows.Media.Color.FromRgb(214, 245, 227) : System.Windows.Media.Color.FromRgb(227, 231, 237));
+        SteamVrPill.Background = steamVr ? Controls.Palette.PillGood : Controls.Palette.PillNeutral;
         (GloveFrame, GloveFrame)? latest = _session.History.Latest;
         HandView.Frame = latest?.Item2;
         HandView.Hand = _session.Hand;

@@ -79,7 +79,9 @@ public partial class App : System.Windows.Application
             });
         };
         _controller.Start();
+        ThemeService.Apply(settings.Theme);
         _window = new MainWindow(_controller);
+        ThemeService.ApplyTitleBar(_window);
         CreateTrayIcon();
         if (!settings.StartHiddenInTray && !forceHidden)
         {

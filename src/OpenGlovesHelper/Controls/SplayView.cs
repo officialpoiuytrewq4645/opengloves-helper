@@ -31,27 +31,16 @@ public sealed class SplayView : FrameworkElement
         public (float Min, float Max)? Capturing { get; set; }
     }
 
-    private static readonly Brush PanelBrush = Frozen(Color.FromRgb(247, 248, 250));
-
-    private static readonly Brush TextBrush = Frozen(Color.FromRgb(51, 58, 68));
-
-    private static readonly Brush RangeBrush = Frozen(Color.FromArgb(85, 61, 184, 140));
-
-    private static readonly Brush CaptureBrush = Frozen(Color.FromArgb(85, 47, 111, 235));
-
-    private static readonly Brush LiveBrush = Frozen(Color.FromRgb(232, 93, 42));
-
-    private static readonly Pen TrackPen = FrozenPen(Color.FromRgb(170, 178, 189), 1.5);
-
-    private static readonly Pen CenterPen = FrozenPen(Color.FromRgb(51, 58, 68), 2.0);
-
-    private static readonly Pen FingerPen = new Pen(Frozen(Color.FromRgb(61, 184, 140)), 10.0)
-    {
-        StartLineCap = PenLineCap.Round,
-        EndLineCap = PenLineCap.Round
-    };
-
-    private static readonly Pen NeutralPen = FrozenPen(Color.FromRgb(221, 226, 232), 1.0);
+    // colours come from the theme palette
+    private static Brush PanelBrush => Palette.Panel;
+    private static Brush TextBrush => Palette.Text;
+    private static Brush RangeBrush => Palette.GoodBand;
+    private static Brush CaptureBrush => Palette.CaptureBand;
+    private static Brush LiveBrush => Palette.Live;
+    private static Pen TrackPen => Palette.Outline;
+    private static Pen CenterPen => Palette.Strong;
+    private static Pen FingerPen => Palette.FingerStroke;
+    private static Pen NeutralPen => Palette.Axis;
 
     public FingerState[] Fingers { get; } = (from _ in Enumerable.Range(0, 5)
         select new FingerState()).ToArray();
@@ -146,7 +135,7 @@ public sealed class SplayView : FrameworkElement
             high = num2;
             low = num;
         }
-        context.DrawRoundedRectangle(Brushes.White, TrackPen, track, 7.0, 7.0);
+        context.DrawRoundedRectangle(Palette.Surface, TrackPen, track, 7.0, 7.0);
         context.DrawRectangle(RangeBrush, null, new Rect(ToX(state.Min), track.Top, Math.Max(0.0, ToX(state.Max) - ToX(state.Min)), track.Height));
         (float, float)? capturing2 = state.Capturing;
         if (capturing2.HasValue)

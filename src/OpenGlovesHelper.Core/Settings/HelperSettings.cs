@@ -173,8 +173,16 @@ public sealed class HandSettings
     public RawSensorSettings Raw { get; set; } = new();
 }
 
+public enum AppTheme
+{
+    Dark,
+    Light,
+}
+
 public sealed class AppSettings
 {
+    public AppTheme Theme { get; set; } = AppTheme.Dark;
+
     public HandSettings Left { get; set; } = new();
     public HandSettings Right { get; set; } = new();
 

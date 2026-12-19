@@ -28,15 +28,16 @@ public sealed class CalibrationView : FrameworkElement
     }
 
 
-    private static readonly Brush PanelBrush = Frozen(Color.FromRgb(0xF7, 0xF8, 0xFA));
-    private static readonly Brush DotBrush = Frozen(Color.FromArgb(0x70, 0x2F, 0x6F, 0xEB));
-    private static readonly Brush CurrentBrush = Frozen(Color.FromRgb(0xE8, 0x5D, 0x2A));
-    private static readonly Brush TextBrush = Frozen(Color.FromRgb(0x33, 0x3A, 0x44));
-    private static readonly Brush BarBrush = Frozen(Color.FromRgb(0x3D, 0xB8, 0x8C));
-    private static readonly Pen GuidePen = FrozenPen(Color.FromRgb(0xAA, 0xB2, 0xBD), 1, true);
-    private static readonly Pen AxisPen = FrozenPen(Color.FromRgb(0xDD, 0xE2, 0xE8), 1, false);
-    private static readonly Brush ActiveBandBrush = Frozen(Color.FromArgb(0x55, 0x3D, 0xB8, 0x8C));
-    private static readonly Pen TickPen = FrozenPen(Color.FromRgb(0x33, 0x3A, 0x44), 2, false);
+    // colours come from the theme palette (read at draw time, so a theme switch just needs a redraw)
+    private static Brush PanelBrush => Palette.Panel;
+    private static Brush DotBrush => Palette.Dots;
+    private static Brush CurrentBrush => Palette.Live;
+    private static Brush TextBrush => Palette.Text;
+    private static Brush BarBrush => Palette.Good;
+    private static Pen GuidePen => Palette.Guide;
+    private static Pen AxisPen => Palette.Axis;
+    private static Brush ActiveBandBrush => Palette.GoodBand;
+    private static Pen TickPen => Palette.Strong;
 
     public FingerState[] Fingers { get; } = Enumerable.Range(0, 5).Select(_ => new FingerState()).ToArray();
     public bool ShowCircles { get; set; }
@@ -81,7 +82,7 @@ public sealed class CalibrationView : FrameworkElement
         DrawFullRangeBar(context, fullBar, state);
 
         var bar = new Rect(area.Right - barWidth - 8, plot.Top, barWidth, size);
-        context.DrawRectangle(Brushes.White, GuidePen, bar);
+        context.DrawRectangle(Palette.Surface, GuidePen, bar);
         if (state.Curl is { } curl)
         {
             double fill = Math.Clamp(curl, 0, 1) * bar.Height;
@@ -103,7 +104,7 @@ public sealed class CalibrationView : FrameworkElement
         double span = topValue - bottomValue;
         double ToY(double value) => bar.Bottom - Math.Clamp(Math.Abs(span) < 1e-6 ? 0 : (value - bottomValue) / span, -0.05, 1.05) * bar.Height;
 
-        context.DrawRectangle(Brushes.White, GuidePen, bar);
+        context.DrawRectangle(Palette.Surface, GuidePen, bar);
         double openY = ToY(state.Open), closedY = ToY(state.Closed);
         double bandTop = Math.Max(bar.Top, Math.Min(openY, closedY)), bandBottom = Math.Min(bar.Bottom, Math.Max(openY, closedY));
         if (bandBottom > bandTop) context.DrawRectangle(ActiveBandBrush, null, new Rect(bar.Left, bandTop, bar.Width, bandBottom - bandTop));

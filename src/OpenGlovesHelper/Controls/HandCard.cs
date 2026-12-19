@@ -10,10 +10,11 @@ namespace OpenGlovesHelper.Controls;
 /// <summary>Compact always-visible status for one hand: glove link, driver link, SteamVR device.</summary>
 public sealed class HandCard : UserControl
 {
-    private static readonly Brush Good = Brush(0xD6, 0xF5, 0xE3);
-    private static readonly Brush Warn = Brush(0xFD, 0xEF, 0xC7);
-    private static readonly Brush Bad = Brush(0xFB, 0xDA, 0xD7);
-    private static readonly Brush Neutral = Brush(0xE3, 0xE7, 0xED);
+    // status pill colours from the theme palette
+    private static Brush Good => Palette.PillGood;
+    private static Brush Warn => Palette.PillWarn;
+    private static Brush Bad => Palette.PillBad;
+    private static Brush Neutral => Palette.PillNeutral;
 
     private readonly TextBlock _title = new() { FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6) };
     private readonly (Border Pill, TextBlock Text) _glovePill = MakePill();

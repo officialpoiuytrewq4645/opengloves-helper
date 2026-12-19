@@ -10,11 +10,12 @@ namespace OpenGlovesHelper.Controls;
 /// <summary>2D hand diagram: fingers bend with curl, fan out with splay; joystick, trigger and buttons below.</summary>
 public sealed class HandVisual : FrameworkElement
 {
-    private static readonly Brush PalmBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xE6, 0xE9, 0xEE)));
-    private static readonly Brush TextBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x33, 0x3A, 0x44)));
-    private static readonly Brush DimBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xC9, 0xCE, 0xD6)));
-    private static readonly Brush OnBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x2E, 0xB8, 0x72)));
-    private static readonly Pen OutlinePen = Freeze(new Pen(new SolidColorBrush(Color.FromRgb(0xAA, 0xB2, 0xBD)), 1.5));
+    // colours come from the theme palette
+    private static Brush PalmBrush => Palette.Palm;
+    private static Brush TextBrush => Palette.Text;
+    private static Brush DimBrush => Palette.Dim;
+    private static Brush OnBrush => Palette.Good;
+    private static Pen OutlinePen => Palette.Outline;
 
     private static readonly double[] FingerBaseX = [-0.50, -0.36, -0.06, 0.22, 0.48];
     private static readonly double[][] SegmentLengths =
