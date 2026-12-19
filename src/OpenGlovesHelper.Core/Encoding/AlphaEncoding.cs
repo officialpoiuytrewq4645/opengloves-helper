@@ -91,6 +91,8 @@ public static class AlphaEncoding
     /// </summary>
     public static bool TryDecode(string line, int maxAnalogValue, out GloveFrame frame)
     {
+        if (line.Contains('&')) return TryDecodeLegacy(line, maxAnalogValue, out frame);
+
         frame = new GloveFrame();
         var map = ParseToMap(line);
         if (map.Count == 0 || map.ContainsKey("Z")) return false;
@@ -144,6 +146,43 @@ public static class AlphaEncoding
         }
 
         return any;
+    }
+
+    // stock firmware's ENCODE_LEGACY: thumb&index&middle&ring&pinky&joyX&joyY&joyClick&trigger&A&B&grab&pinch
+    private static readonly GloveButtons[] LegacyButtons =
+        [GloveButtons.JoystickClick, GloveButtons.TriggerClick, GloveButtons.AClick, GloveButtons.BClick, GloveButtons.Grab, GloveButtons.Pinch];
+
+    /// <summary>Decodes the stock LucidGloves legacy encoding (ENCODE_LEGACY). Returns false unless all 5 fingers are there.</summary>
+    public static bool TryDecodeLegacy(string line, int maxAnalogValue, out GloveFrame frame)
+    {
+        frame = new GloveFrame();
+        var fields = line.Trim().Split('&');
+        if (fields.Length < 5) return false;
+
+        var values = new int[fields.Length];
+        for (int index = 0; index < fields.Length; index++)
+            if (!int.TryParse(fields[index], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out values[index])) return false;
+
+        float max = Math.Max(1, maxAnalogValue);
+        for (int finger = 0; finger < 5; finger++)
+        {
+            frame.Curl[finger] = values[finger] / max;
+            frame.RawValues[CurlKeys[finger]] = values[finger];
+        }
+
+        if (values.Length > 6)
+        {
+            frame.JoystickX = 2f * values[5] / max - 1f;
+            frame.JoystickY = 2f * values[6] / max - 1f;
+            frame.RawValues["F"] = values[5];
+            frame.RawValues["G"] = values[6];
+        }
+
+        for (int button = 0; button < LegacyButtons.Length && 7 + button < values.Length; button++)
+            if (values[7 + button] != 0) frame.Buttons |= LegacyButtons[button];
+
+        frame.FillJointsFromCurl();
+        return true;
     }
 
     public static string EncodeForceFeedback(ReadOnlySpan<short> values) =>

@@ -20,6 +20,17 @@ using OpenGlovesHelper.Core.Settings;
 
 namespace OpenGlovesHelper.Core.Session;
 
+/// <summary>
+/// Which firmware the glove runs. Stock LucidGloves firmware (P4/P5 from LucidVR) never answers the helper's ZInfo
+/// probe; the katzmod firmware does, and only it understands the other Z commands (raw mode, on-glove calibration).
+/// </summary>
+public enum GloveFirmware
+{
+    Unknown, // not asked yet / still waiting for an answer
+    Stock,
+    Katzmod,
+}
+
 public enum GloveStatus
 {
     Off,
@@ -58,6 +69,12 @@ public sealed class HandSession : IDisposable
     private bool _lastWantRaw;
 
     private bool _infoRequested;
+    private int _infoAttempts;
+    private DateTime _lastInfoRequest = DateTime.MinValue;
+
+    // ZInfo is sent up to this many times, this far apart; no answer by then = stock firmware
+    private const int InfoAttempts = 3;
+    private static readonly TimeSpan InfoRetryInterval = TimeSpan.FromSeconds(1.5);
 
     private int _rawRequestAttempts;
 
@@ -117,6 +134,11 @@ public sealed class HandSession : IDisposable
 
 
     public string? GloveInfo { get; private set; }
+
+    public GloveFirmware Firmware { get; private set; }
+
+    // katzmod-only features (raw sensor mode, fitting circles, calibration stored on the glove)
+    public bool SupportsHelperCommands => Firmware == GloveFirmware.Katzmod;
 
     public int? GloveCalibratedFingers { get; private set; }
 
@@ -394,6 +416,9 @@ public sealed class HandSession : IDisposable
         Metrics.Reset();
         Mixer.ResetRotation();
         GloveInfo = null;
+        Firmware = GloveFirmware.Unknown;
+        _infoAttempts = 0;
+        _lastInfoRequest = DateTime.MinValue;
         LastGloveReply = null;
         RawModeProblem = null;
         _lastPacketWasRaw = false;
@@ -493,25 +518,11 @@ public sealed class HandSession : IDisposable
         raw.TimestampTicks = ticks;
         Metrics.RecordPacket(line, ticks);
         HandleFrame(raw);
-        bool flag = Settings.KeepAliveNewline;
-        if (flag)
+        // stock firmware with force feedback waits up to 1 s for a line after every packet (Serial.readBytesUntil):
+        // answer each packet so it keeps streaming. Serial-style links only (stock firmware has no BLE).
+        if (Settings.KeepAliveNewline && Connection?.Type is ConnectionType.Serial or ConnectionType.BluetoothClassic)
         {
-            bool flag2;
-            switch (Connection?.Type)
-            {
-            case ConnectionType.Serial:
-            case ConnectionType.BluetoothClassic:
-                flag2 = true;
-                break;
-            default:
-                flag2 = false;
-                break;
-            }
-            flag = flag2;
-        }
-        if (flag)
-        {
-            Connection?.Write("\n");
+            Connection.Write("\n");
         }
     }
 
@@ -612,12 +623,32 @@ public sealed class HandSession : IDisposable
         {
             return;
         }
-        if (!_infoRequested)
+        if (Firmware == GloveFirmware.Unknown && DateTime.UtcNow - _lastInfoRequest >= InfoRetryInterval)
         {
-            _infoRequested = true;
-            Write("ZInfo\n");
+            if (_infoAttempts < InfoAttempts)
+            {
+                _infoRequested = true;
+                _infoAttempts++;
+                _lastInfoRequest = DateTime.UtcNow;
+                Write("ZInfo\n");
+            }
+            else
+            {
+                Firmware = GloveFirmware.Stock;
+                Log.Info($"{Hand.ToDisplayName()}: no reply to ZInfo - treating the glove as stock LucidGloves firmware (raw mode and on-glove calibration are off)");
+            }
         }
+
         bool wantRaw = Settings.Raw.Enabled;
+        if (Firmware != GloveFirmware.Katzmod)
+        {
+            // stock firmware can't do raw mode; never send it Z commands it would read as force feedback values
+            RawModeProblem = wantRaw && Firmware == GloveFirmware.Stock
+                ? "This glove runs stock LucidGloves firmware: the finger maths runs on the glove. Raw sensor mode needs the katzmod firmware."
+                : null;
+            return;
+        }
+
         if (wantRaw != _lastWantRaw)
         {
             _lastWantRaw = wantRaw;
@@ -659,6 +690,8 @@ public sealed class HandSession : IDisposable
             result = line;
             int length = "Z:info ".Length;
             GloveInfo = result.Substring(length, result.Length - length);
+            if (Firmware != GloveFirmware.Katzmod) Log.Info($"{Hand.ToDisplayName()}: katzmod firmware detected ({GloveInfo})");
+            Firmware = GloveFirmware.Katzmod;
             Match match = Regex.Match(GloveInfo, "appcal=(\\d+)");
             GloveCalibratedFingers = (match.Success ? new int?(int.Parse(match.Groups[1].Value)) : null);
             if (GloveCalibratedFingers == 0 && Settings.GloveHasAppCalibration)
@@ -681,6 +714,9 @@ public sealed class HandSession : IDisposable
             {
                 _circlesSent = false;
                 _infoRequested = false;
+                _infoAttempts = 0;
+                _lastInfoRequest = DateTime.MinValue;
+                Firmware = GloveFirmware.Unknown;
                 _rawRequestAttempts = 0;
             }
             DriverLink.SetGloveConnected(live);
