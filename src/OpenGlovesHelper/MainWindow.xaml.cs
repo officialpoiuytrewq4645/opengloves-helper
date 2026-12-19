@@ -231,6 +231,20 @@ public partial class MainWindow : Window
     private void BindAppSettings()
     {
         AppSettings settings = _controller.Settings;
+
+        AdvancedToggle.IsChecked = settings.AdvancedView;
+        AdvancedToggle.Checked += (_, _) => SetAdvancedView(true);
+        AdvancedToggle.Unchecked += (_, _) => SetAdvancedView(false);
+        ApplyViewMode();
+
+        ThemeCombo.ItemsSource = Enum.GetValues<AppTheme>();
+        ThemeCombo.SelectedItem = settings.Theme;
+        ThemeCombo.SelectionChanged += (_, _) =>
+        {
+            if (ThemeCombo.SelectedItem is not AppTheme theme || theme == settings.Theme) return;
+            settings.Theme = theme;
+            ThemeService.Apply(theme);
+        };
         LaunchWithSteamVrCheck.SetBinding(ToggleButton.IsCheckedProperty, Bind(settings, "LaunchWithSteamVr"));
         StartHiddenCheck.SetBinding(ToggleButton.IsCheckedProperty, Bind(settings, "StartHiddenInTray"));
         ExitWithSteamVrCheck.SetBinding(ToggleButton.IsCheckedProperty, Bind(settings, "ExitWithSteamVr"));
@@ -411,111 +425,24 @@ public partial class MainWindow : Window
         RawSensorSettings raw = _session.Settings.Raw;
         raw.EnsureSize();
         bool rawActive = _session.RawModeActive;
-        TextBlock processingStatusText = ProcessingStatusText;
-        object text;
-        DefaultInterpolatedStringHandler handler;
-        if (raw.Enabled)
-        {
-            text = (rawActive ? "Glove is sending raw sensor data - steps 1-3 apply." : (_session.RawModeProblem ?? "Asking the glove for raw data…"));
-        }
-        else if (_session.GloveCalibratedFingers != 0)
-        {
-            int? gloveCalibratedFingers = _session.GloveCalibratedFingers;
-            if (gloveCalibratedFingers.HasValue)
-            {
-                int count = gloveCalibratedFingers.GetValueOrDefault();
-                if (count < 5)
-                {
-                    handler = new DefaultInterpolatedStringHandler(107, 1);
-                    handler.AppendLiteral("The glove holds this app's calibration for ");
-                    handler.AppendFormatted(count);
-                    handler.AppendLiteral(" of 5 fingers - the rest use its onboard one. Re-apply (step 4).");
-                    text = handler.ToStringAndClear();
-                    goto IL_00d8;
-                }
-            }
-            text = "The glove does the maths with its own calibration (box below). Step 3 still fine-tunes the range.";
-        }
-        else
-        {
-            text = "The glove has no calibration from this app - it's using its own onboard one. Calibrate here in raw mode, then step 4 (Apply).";
-        }
-        goto IL_00d8;
-        IL_00d8:
-        processingStatusText.Text = (string)text;
+
+        ProcessingStatusText.Text = raw.Enabled
+            ? rawActive ? "Glove is sending raw sensor data - steps 1-3 apply." : _session.RawModeProblem ?? "Asking the glove for raw data…"
+            : _session.GloveCalibratedFingers == 0
+                ? "The glove has no calibration from this app - it's using its own onboard one. Calibrate here in raw mode, then step 4 (Apply)."
+                : _session.GloveCalibratedFingers is { } count && count < 5
+                    ? $"The glove holds this app's calibration for {count} of 5 fingers - the rest use its onboard one. Re-apply (step 4)."
+                    : "The glove does the maths with its own calibration (box below). Step 3 still fine-tunes the range.";
         AppStepsPanel.IsEnabled = rawActive;
-        AppStepsPanel.Opacity = (rawActive ? 1.0 : 0.5);
+        AppStepsPanel.Opacity = rawActive ? 1.0 : 0.5;
         ZeroStepPanel.IsEnabled = rawActive;
-        ZeroStepPanel.Opacity = (rawActive ? 1.0 : 0.5);
-        CalibrationVisual.ShowCircles = rawActive;
-        for (int finger = 0; finger < 5; finger++)
-        {
-            CalibrationView.FingerState obj = CalibrationVisual.Fingers[finger];
-            obj.Samples = (rawActive ? _session.Mixer.GetRecentSamples(finger, 600) : Array.Empty<(double, double)>());
-            obj.Phase = raw.Phase[finger];
-            obj.Calibration = ((raw.SinMax[finger] > raw.SinMin[finger] && raw.CosMax[finger] > raw.CosMin[finger]) ? new(double, double, double, double)?(((double)(raw.SinMin[finger] + raw.SinMax[finger]) / 2.0, (double)(raw.SinMax[finger] - raw.SinMin[finger]) / 2.0, (double)(raw.CosMin[finger] + raw.CosMax[finger]) / 2.0, (double)(raw.CosMax[finger] - raw.CosMin[finger]) / 2.0)) : null);
-            obj.Curl = ((processed != null) ? new float?(processed.Curl[finger]) : null);
-            obj.RawCurl = ((latestRaw != null) ? new float?(latestRaw.Curl[finger]) : null);
-            ChannelSettings channel = _session.Settings.Curl[finger];
-            CalibrationView.FingerState fingerState = obj;
-            (float Min, float Max) tuple = _session.FullRange(finger);
-            double fullMin = tuple.Min;
-            double fullMax = tuple.Max;
-            fingerState.FullMin = fullMin;
-            obj.FullMax = fullMax;
-            fingerState = obj;
-            CalibrationView.FingerState fingerState2 = obj;
-            if (!channel.Invert)
-            {
-                float min = channel.Min;
-                float max = channel.Max;
-                fullMax = min;
-                fullMin = max;
-                fingerState.Open = fullMax;
-                fingerState2.Closed = fullMin;
-            }
-            else
-            {
-                float max2 = channel.Max;
-                float max = channel.Min;
-                fullMin = max2;
-                fullMax = max;
-                fingerState.Open = fullMin;
-                fingerState2.Closed = fullMax;
-            }
-            string unit = (rawActive ? " turns" : "");
-            string method = ((!rawActive) ? "" : (raw.LockSensorRange ? "\ncircle locked" : "\ncircle learning"));
-            (float, float)? tuple2 = _session.AutoRangeProgress(finger);
-            string rangeText;
-            if (tuple2.HasValue)
-            {
-                (float, float) progress = tuple2.GetValueOrDefault();
-                IFormatProvider invariantCulture = CultureInfo.InvariantCulture;
-                IFormatProvider provider = invariantCulture;
-                DefaultInterpolatedStringHandler handler2 = new DefaultInterpolatedStringHandler(13, 3, invariantCulture);
-                handler2.AppendLiteral("capturing ");
-                handler2.AppendFormatted(progress.Item1, "F2");
-                handler2.AppendLiteral(" → ");
-                handler2.AppendFormatted(progress.Item2, "F2");
-                handler2.AppendFormatted(unit);
-                rangeText = string.Create(provider, ref handler2);
-            }
-            else
-            {
-                IFormatProvider invariantCulture = CultureInfo.InvariantCulture;
-                IFormatProvider provider2 = invariantCulture;
-                handler = new DefaultInterpolatedStringHandler(9, 3, invariantCulture);
-                handler.AppendLiteral("range ");
-                handler.AppendFormatted(channel.Min, "F2");
-                handler.AppendLiteral(" → ");
-                handler.AppendFormatted(channel.Max, "F2");
-                handler.AppendFormatted(unit);
-                rangeText = string.Create(provider2, ref handler) + method;
-            }
-            obj.RangeText = rangeText;
-        }
-        CalibrationVisual.InvalidateVisual();
+        ZeroStepPanel.Opacity = rawActive ? 1.0 : 0.5;
+
+        FillCircleView(CalibrationVisual, latestRaw, processed);
     }
+
+    private void FillCircleView(CalibrationView view, GloveFrame? latestRaw, GloveFrame? processed) =>
+        LiveViews.FillCircles(_session, view, latestRaw, processed);
 
     private void OnResetTurns(object sender, RoutedEventArgs e)
     {
@@ -660,6 +587,67 @@ public partial class MainWindow : Window
         }
     }
 
+    // ---------------------------------------------------------------- basic / advanced view, Home
+
+    private void SetAdvancedView(bool advanced)
+    {
+        _controller.Settings.AdvancedView = advanced;
+        ApplyViewMode();
+    }
+
+    /// <summary>Basic view: Home + Settings (setup does calibration and hand position). Advanced: every tab.</summary>
+    private void ApplyViewMode()
+    {
+        bool advanced = _controller.Settings.AdvancedView;
+        foreach (var tab in new[] { LiveTab, CalibrateTab, PoseTab, GraphsTab, TuningTab, RawTab, LogTab })
+            tab.Visibility = advanced ? Visibility.Visible : Visibility.Collapsed;
+        if (Tabs.SelectedItem is TabItem { Visibility: not Visibility.Visible }) Tabs.SelectedItem = HomeTab;
+    }
+
+    private void RefreshHome(GloveFrame? latestRaw, GloveFrame? processed)
+    {
+        HomeHandView.Frame = processed;
+        HomeHandView.Hand = _session.Hand;
+        HomeHandView.IsLive = _session.GloveLive;
+        HomeHandView.InvalidateVisual();
+
+        string hand = _session.Hand.ToDisplayName();
+        HomeGloveText.Text = !_session.Settings.Enabled ? $"{hand} glove: turned off in Settings"
+            : _session.GloveLive ? $"{hand} glove: streaming, {_session.Metrics.PacketsPerSecond} packets/s"
+            : _session.Status switch
+            {
+                GloveStatus.Searching => $"{hand} glove: searching…",
+                GloveStatus.ConnectedNoData => $"{hand} glove: connected, no data yet",
+                GloveStatus.Error => $"{hand} glove: connection problem - {_session.Connection?.LastError}",
+                _ => $"{hand} glove: not connected (run Setup)",
+            };
+        HomeFirmwareText.Text = LiveViews.FirmwareText(_session);
+
+        var snoozedUntil = _controller.Settings.FirmwareTipSnoozedUntil;
+        FirmwareTip.Visibility = _session.Firmware == GloveFirmware.Standard && (snoozedUntil == null || snoozedUntil < DateTime.UtcNow)
+            ? Visibility.Visible : Visibility.Collapsed;
+
+        // sin/cos gloves in raw mode: the sensor circles (read-only); otherwise a bar per finger (+ force feedback)
+        LiveViews.Fill(_session, HomeCircles, HomeBars);
+
+        var setup = _controller.Settings.Setup;
+        SetupButton.Content = !setup.Finished && setup.LastStep > 0 ? "Continue setup" : "Setup";
+    }
+
+    private void OnSnoozeFirmwareTip(object sender, RoutedEventArgs e)
+    {
+        _controller.Settings.FirmwareTipSnoozedUntil = DateTime.UtcNow.AddDays(7);
+        FirmwareTip.Visibility = Visibility.Collapsed;
+    }
+
+    private void OnOpenFirmwarePorter(object sender, RoutedEventArgs e) => new FirmwarePortWindow { Owner = this }.ShowDialog();
+
+    private void OnOpenSetup(object sender, RoutedEventArgs e) => SetupWindow.Open(_controller, this, step: null);
+
+    private void OnOpenSetupCalibrate(object sender, RoutedEventArgs e) => SetupWindow.Open(_controller, this, SetupWindow.CalibrateStep);
+
+    private void OnOpenSetupTracker(object sender, RoutedEventArgs e) => SetupWindow.Open(_controller, this, SetupWindow.TrackerStep);
+
     private void RefreshStatus()
     {
         LeftCard.Refresh();
@@ -672,6 +660,10 @@ public partial class MainWindow : Window
         HandView.Hand = _session.Hand;
         HandView.IsLive = _session.GloveLive;
         HandView.InvalidateVisual();
+        if (Tabs.SelectedItem == HomeTab)
+        {
+            RefreshHome(latest?.Item1, latest?.Item2);
+        }
         if (Tabs.SelectedItem == LiveTab)
         {
             RefreshValues(latest?.Item2);

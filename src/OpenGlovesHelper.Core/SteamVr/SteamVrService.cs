@@ -69,6 +69,21 @@ public sealed class SteamVrService : IDisposable
         return error == EVRSettingsError.None;
     });
 
+    /// <summary>Any SteamVR bool setting (section/key), null if unset or SteamVR isn't connected.</summary>
+    public bool? GetBool(string section, string key) => IsConnected ? Invoke(() =>
+    {
+        EVRSettingsError error = EVRSettingsError.None;
+        bool value = OpenVR.Settings.GetBool(section, key, ref error);
+        return error == EVRSettingsError.None ? value : (bool?)null;
+    }) : null;
+
+    public bool SetBool(string section, string key, bool value) => IsConnected && Invoke(() =>
+    {
+        EVRSettingsError error = EVRSettingsError.None;
+        OpenVR.Settings.SetBool(section, key, value, ref error);
+        return error == EVRSettingsError.None;
+    });
+
     public bool? GetDriverBool(string key) => Invoke(() =>
     {
         EVRSettingsError error = EVRSettingsError.None;

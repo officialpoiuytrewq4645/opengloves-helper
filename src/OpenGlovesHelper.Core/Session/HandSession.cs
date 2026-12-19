@@ -724,8 +724,14 @@ public sealed class HandSession : IDisposable
         }
     }
 
+    // last force feedback values (0..1000 per finger) a game asked for, for the live view
+    public short[]? LastForceFeedback { get; private set; }
+    public DateTime LastForceFeedbackTime { get; private set; }
+
     public void SendForceFeedback(short[] values, string source)
     {
+        LastForceFeedback = (short[])values.Clone();
+        LastForceFeedbackTime = DateTime.UtcNow;
         if (Settings.ForceFeedbackEnabled)
         {
             Write(AlphaEncoding.EncodeForceFeedback(values));

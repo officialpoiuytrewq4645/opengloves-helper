@@ -1,0 +1,167 @@
+<Window x:Class="OpenGlovesHelper.SetupWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:OpenGlovesHelper.Controls"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        Title="OpenGloves Helper setup" Width="1000" Height="720" MinWidth="820" MinHeight="560"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource ApplicationBackgroundBrush}" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+        FontFamily="Segoe UI" FontSize="12.5">
+    <Window.Resources>
+        <Style x:Key="StepName" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Margin" Value="0,0,0,14" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <Style x:Key="PageTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
+    </Window.Resources>
+    <DockPanel Margin="16">
+        <!-- steps -->
+        <StackPanel DockPanel.Dock="Left" Width="190" Margin="0,4,16,0">
+            <TextBlock x:Name="StepConnectName" Style="{StaticResource StepName}" Text="1  Connect the glove" />
+            <TextBlock x:Name="StepCheckName" Style="{StaticResource StepName}" Text="2  Check the fingers" />
+            <TextBlock x:Name="StepCalibrateName" Style="{StaticResource StepName}" Text="3  Calibrate" />
+            <TextBlock x:Name="StepTrackerName" Style="{StaticResource StepName}" Text="4  Hand position in VR" />
+            <TextBlock x:Name="StepSystemName" Style="{StaticResource StepName}" Text="5  SteamVR check" />
+            <TextBlock Style="{StaticResource Hint}" Margin="0,12,0,0" Text="You can close setup at any step (e.g. while bench testing without SteamVR) - Setup on the main window carries on from here." />
+        </StackPanel>
+
+        <!-- buttons -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0" LastChildFill="False">
+            <Button Content="Finish later" Click="OnFinishLater" ToolTip="Close setup; carry on from this step later with Setup on the main window" />
+            <ui:Button x:Name="NextButton" DockPanel.Dock="Right" Content="Next" Click="OnNext" Margin="0" Appearance="Primary" MinWidth="90" ToolTip="Go to the next step" />
+            <Button x:Name="BackButton" DockPanel.Dock="Right" Content="Back" Click="OnBack" ToolTip="Go to the previous step" />
+        </DockPanel>
+
+        <!-- hand -->
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <TextBlock Text="Glove:" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <RadioButton x:Name="LeftRadio" Content="Left" GroupName="SetupHand" MinWidth="0" Margin="0,0,12,0" Checked="OnHandChanged" ToolTip="Set up the left glove" />
+            <RadioButton x:Name="RightRadio" Content="Right" GroupName="SetupHand" MinWidth="0" Checked="OnHandChanged" ToolTip="Set up the right glove" />
+        </WrapPanel>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <Grid>
+                <!-- 1 connect -->
+                <StackPanel x:Name="ConnectPage">
+                    <TextBlock Style="{StaticResource PageTitle}" Text="Connect the glove" />
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,12" Text="How is this glove connected to the PC? Plug it in (or pair it in Windows' Bluetooth settings) first." />
+                    <CheckBox x:Name="UseGloveCheck" Content="Use this glove" Checked="OnUseGloveChanged" Unchecked="OnUseGloveChanged" ToolTip="Untick if you only have one glove" />
+                    <StackPanel x:Name="ConnectDetails" Margin="0,8,0,0">
+                        <RadioButton x:Name="UsbRadio" GroupName="Link" Content="USB cable" Checked="OnLinkChanged" ToolTip="The glove's USB cable (shows up as a COM port)" />
+                        <RadioButton x:Name="BluetoothRadio" GroupName="Link" Content="Bluetooth (classic) - stock LucidGloves Bluetooth builds" Checked="OnLinkChanged" ToolTip="COMMUNICATION COMM_BTSERIAL in the firmware; pair it in Windows first" />
+                        <RadioButton x:Name="BleRadio" GroupName="Link" Content="Bluetooth LE - OpenGloves Helper firmware BLE builds" Checked="OnLinkChanged" ToolTip="COMMUNICATION COMM_BLESERIAL; no pairing needed" />
+
+                        <WrapPanel x:Name="UsbPanel" Margin="0,10,0,0">
+                            <TextBlock Text="Port" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <ComboBox x:Name="PortCombo" MinWidth="200" IsEditable="True" ToolTip="USB ports are listed first" />
+                            <Button Content="Find my glove" Click="OnFindPorts" ToolTip="List the COM ports again and pick the most likely USB one (plug the glove in first)" />
+                        </WrapPanel>
+                        <WrapPanel x:Name="BluetoothPanel" Margin="0,10,0,0">
+                            <TextBlock Text="Paired glove" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <ComboBox x:Name="PairedCombo" MinWidth="220" IsEditable="True" ToolTip="Its Bluetooth name, e.g. lucidgloves-left" />
+                            <Button Content="Paired devices" Click="OnFindPaired" ToolTip="List the Bluetooth devices paired with this PC" />
+                        </WrapPanel>
+                        <WrapPanel x:Name="BlePanel" Margin="0,10,0,0">
+                            <TextBlock Text="Glove name" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBox x:Name="BleNameBox" MinWidth="220" ToolTip="BTSERIAL_DEVICE_NAME in the firmware, e.g. lucidgloves-left" />
+                        </WrapPanel>
+                        <WrapPanel Margin="0,10,0,0">
+                            <ui:Button Content="Connect" Click="OnConnect" Appearance="Primary" Margin="0,0,6,6" ToolTip="Use these settings and (re)connect this glove" />
+                            <TextBlock x:Name="ConnectStatus" VerticalAlignment="Center" Margin="4,0,0,6" />
+                        </WrapPanel>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- 2 check -->
+                <StackPanel x:Name="CheckPage">
+                    <TextBlock Style="{StaticResource PageTitle}" Text="Check the fingers" />
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" Text="Move each finger. Its bar (or dot) should follow; tick Backwards for any finger that goes the wrong way." />
+                    <TextBlock x:Name="FirmwareText" Margin="0,0,0,8" />
+                    <Border x:Name="FirmwareTip" Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource SectionTitle}" Text="Suggestion: the OpenGloves Helper firmware" />
+                            <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" Text="With it this app can do the finger maths itself (sensor circles, tuning without reflashing) and store its calibration on the glove. Port my firmware moves your current pins and settings into it. Everything works without it too." />
+                            <WrapPanel>
+                                <Button Content="Port my firmware…" Click="OnPortFirmware" ToolTip="Move your glove's settings into the OpenGloves Helper firmware" />
+                                <Button Content="I'll try it later" Click="OnSnoozeFirmware" ToolTip="Carry on with the firmware you have" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                    <controls:CalibrationView x:Name="CheckCircles" Height="190" Margin="0,0,0,8" />
+                    <controls:FingerBarsView x:Name="CheckBars" Margin="0,0,0,8" />
+                    <WrapPanel x:Name="InvertPanel">
+                        <TextBlock Text="Backwards:" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    </WrapPanel>
+                </StackPanel>
+
+                <!-- 3 calibrate -->
+                <StackPanel x:Name="CalibratePage">
+                    <TextBlock Style="{StaticResource PageTitle}" Text="Calibrate" />
+                    <TextBlock x:Name="CalibrateIntro" Style="{StaticResource Hint}" Margin="0,0,0,10" />
+                    <Border x:Name="RawChoice" Style="{StaticResource Card}">
+                        <StackPanel>
+                            <CheckBox x:Name="RawModeCheck" Content="Let this app do the finger maths (recommended with the OpenGloves Helper firmware)" Checked="OnRawModeChanged" Unchecked="OnRawModeChanged" ToolTip="The glove sends raw sensor readings; this app turns them into finger curl (sensor circles, turn counting)" />
+                            <TextBlock x:Name="RawModeStatus" Style="{StaticResource Hint}" />
+                        </StackPanel>
+                    </Border>
+                    <controls:CalibrationView x:Name="CalibrateCircles" Height="190" Margin="0,0,0,8" />
+                    <controls:FingerBarsView x:Name="CalibrateBars" Margin="0,0,0,8" />
+                    <StackPanel x:Name="CircleSteps">
+                        <WrapPanel>
+                            <TextBlock Text="a" FontWeight="SemiBold" Width="18" VerticalAlignment="Center" />
+                            <Button Content="Fit sensor circles" Click="OnFitCircles" ToolTip="First open and close every finger fully a few times so each circle is drawn" />
+                            <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Text="Open and close every finger fully a few times, then fit." />
+                        </WrapPanel>
+                    </StackPanel>
+                    <WrapPanel>
+                        <TextBlock x:Name="RangeLetter" Text="b" FontWeight="SemiBold" Width="18" VerticalAlignment="Center" />
+                        <Button x:Name="CaptureButton" Content="Start capturing range" Click="OnCapture" ToolTip="Start, then open and close every finger fully, then Stop" />
+                        <TextBlock x:Name="CaptureHint" Style="{StaticResource Hint}" VerticalAlignment="Center" Text="Start, open and close every finger fully, then stop." />
+                    </WrapPanel>
+                    <WrapPanel x:Name="ZeroStep">
+                        <TextBlock Text="c" FontWeight="SemiBold" Width="18" VerticalAlignment="Center" />
+                        <Button Content="Zero (hand open now)" Click="OnZero" ToolTip="Hold your hand open, then click: fingers that turn more than once per close count from here" />
+                    </WrapPanel>
+                    <WrapPanel Margin="18,6,0,0">
+                        <Button Content="Set open (hand open now)" Tag="open" Click="OnSetEnd" ToolTip="Optional: this pose = 0% (more open is clipped)" />
+                        <Button Content="Set closed (fist now)" Tag="closed" Click="OnSetEnd" ToolTip="Optional: this pose = 100% (tighter is clipped)" />
+                        <TextBlock x:Name="SetEndHint" Style="{StaticResource Hint}" VerticalAlignment="Center" />
+                    </WrapPanel>
+                </StackPanel>
+
+                <!-- 4 tracker -->
+                <StackPanel x:Name="TrackerPage">
+                    <TextBlock Style="{StaticResource PageTitle}" Text="Hand position in VR" />
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10" Text="The glove takes its position from a controller or tracker strapped to your hand. Bench testing without SteamVR? Skip this step - setup remembers where you stopped." />
+                    <TextBlock x:Name="TrackerSteamVrText" Margin="0,0,0,8" />
+                    <WrapPanel>
+                        <ComboBox x:Name="TrackerCombo" MinWidth="340" ToolTip="The controller or tracker on this hand" />
+                        <Button Content="Refresh" Click="OnRefreshTrackers" ToolTip="List SteamVR's controllers and trackers again" />
+                        <Button Content="Use this one" Click="OnUseTracker" ToolTip="The glove follows this device (remembered across SteamVR restarts)" />
+                    </WrapPanel>
+                    <CheckBox x:Name="HideControllersCheck" Content="Gloves are the hands: hide the tracking controllers from games" Margin="0,8,0,0" Click="OnHideControllers" ToolTip="Stops the real controller taking the hand (and your finger tracking) in games; it still tracks the glove. Its buttons stop reaching games while hidden." />
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="Line the hand up" Margin="0,14,0,4" />
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="In VR: Start freezes the virtual hand. Move your real hand until it matches, then Finish." />
+                    <WrapPanel>
+                        <Button Content="Start" Click="OnPoseStart" ToolTip="Freeze the virtual hand where it is" />
+                        <Button Content="Finish" Click="OnPoseFinish" ToolTip="Save the offset between the tracker and your hand" />
+                        <Button Content="Cancel" Click="OnPoseCancel" ToolTip="Keep the old offset" />
+                    </WrapPanel>
+                </StackPanel>
+
+                <!-- 5 system -->
+                <StackPanel x:Name="SystemPage">
+                    <TextBlock Style="{StaticResource PageTitle}" Text="SteamVR check" />
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10" Text="Everything SteamVR needs. Anything amber or red has a fix button." />
+                    <StackPanel x:Name="CheckList" />
+                    <CheckBox x:Name="LaunchWithSteamVrCheck" Content="Start this app with SteamVR" Margin="0,10,0,0" Click="OnLaunchWithSteamVr" ToolTip="SteamVR starts OpenGloves Helper (hidden in the tray) when it starts" />
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

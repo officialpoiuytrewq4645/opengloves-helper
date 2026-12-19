@@ -1,4 +1,4 @@
-<Window x:Class="OpenGlovesHelper.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="clr-namespace:OpenGlovesHelper.Controls" xmlns:scottplot="clr-namespace:ScottPlot.WPF;assembly=ScottPlot.WPF" Title="OpenGloves Helper" Height="760" Width="1180" MinHeight="560" MinWidth="900" Background="{DynamicResource ApplicationBackgroundBrush}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontFamily="Segoe UI" FontSize="12.5">
+<Window x:Class="OpenGlovesHelper.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="clr-namespace:OpenGlovesHelper.Controls" xmlns:scottplot="clr-namespace:ScottPlot.WPF;assembly=ScottPlot.WPF" xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml" Title="OpenGloves Helper" Height="760" Width="1180" MinHeight="560" MinWidth="900" Background="{DynamicResource ApplicationBackgroundBrush}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontFamily="Segoe UI" FontSize="12.5">
     <Grid Margin="12">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="300" />
@@ -25,13 +25,58 @@
         </ScrollViewer>
         <!-- Right: details for the selected hand -->
         <DockPanel Grid.Column="1">
-            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" LastChildFill="False">
                 <TextBlock Text="Hand:" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="SemiBold" />
-                <RadioButton x:Name="LeftHandRadio" Content="Left" GroupName="Hand" Margin="0,0,12,0" VerticalAlignment="Center" Checked="OnHandSelected" />
-                <RadioButton x:Name="RightHandRadio" Content="Right" GroupName="Hand" VerticalAlignment="Center" Checked="OnHandSelected" IsChecked="True" />
-            </StackPanel>
+                <RadioButton x:Name="LeftHandRadio" Content="Left" GroupName="Hand" MinWidth="0" Margin="0,0,12,0" VerticalAlignment="Center" Checked="OnHandSelected" ToolTip="Show the left glove's details" />
+                <RadioButton x:Name="RightHandRadio" Content="Right" GroupName="Hand" MinWidth="0" VerticalAlignment="Center" Checked="OnHandSelected" IsChecked="True" ToolTip="Show the right glove's details" />
+                <ui:ToggleSwitch x:Name="AdvancedToggle" DockPanel.Dock="Right" Content="Advanced" VerticalAlignment="Center" Margin="12,0,0,0" ToolTip="Show every tab and setting: calibration controls, graphs, tuning, raw data, log" />
+                <Button x:Name="SetupButton" DockPanel.Dock="Right" Content="Setup" Click="OnOpenSetup" Margin="0" ToolTip="Step-by-step setup: connect the glove, check it, calibrate, pick its tracker. You can leave at any step and carry on later." />
+            </DockPanel>
+            <StackPanel x:Name="ProblemsPanel" DockPanel.Dock="Top" />
             <TabControl x:Name="Tabs">
-                <TabItem x:Name="LiveTab" Header="Live">
+                <TabControl.Resources>
+                    <!-- one row of tabs sized to their text (WPF-UI stretches them into a grid) -->
+                    <Style TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
+                        <Setter Property="MinWidth" Value="0" />
+                        <Setter Property="Width" Value="Auto" />
+                        <Setter Property="Padding" Value="14,6" />
+                    </Style>
+                </TabControl.Resources>
+                <TabItem x:Name="HomeTab" Header="Home">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="10">
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="300" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <controls:HandVisual x:Name="HomeHandView" Height="260" Margin="0,0,12,0" />
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock x:Name="HomeGloveText" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,2" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="HomeFirmwareText" Style="{StaticResource Hint}" Margin="0,0,0,8" />
+                                    <Border x:Name="FirmwareTip" Style="{StaticResource Card}" Visibility="Collapsed">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource SectionTitle}" Text="Get more out of this glove" />
+                                            <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" Text="The OpenGloves Helper firmware lets this app do the finger maths (sensor circles, live tuning without reflashing) and keep its calibration on the glove. Port my firmware copies your current pins and settings into it, ready to upload." />
+                                            <WrapPanel>
+                                                <Button Content="Port my firmware…" Click="OnOpenFirmwarePorter" ToolTip="Pick your current LucidGloves firmware folder; get the helper firmware with the same pins, ready to upload" />
+                                                <Button Content="I'll try it later" Click="OnSnoozeFirmwareTip" ToolTip="Hide this for a week" />
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <WrapPanel>
+                                        <Button Content="Calibrate…" Click="OnOpenSetupCalibrate" ToolTip="Open setup at the calibration step" />
+                                        <Button Content="Hand position…" Click="OnOpenSetupTracker" ToolTip="Open setup at the tracker / hand position step" />
+                                        <Button Content="Port my firmware…" Click="OnOpenFirmwarePorter" ToolTip="Move your glove's pins and settings into the OpenGloves Helper firmware" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Grid>
+                            <controls:CalibrationView x:Name="HomeCircles" Height="200" />
+                            <controls:FingerBarsView x:Name="HomeBars" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem x:Name="LiveTab" Header="Values">
                     <Grid Margin="10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -221,7 +266,7 @@
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>
-                <TabItem x:Name="PoseTab" Header="Pose">
+                <TabItem x:Name="PoseTab" Header="Hand position">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel Margin="10">
                             <TextBlock Text="SteamVR device" Style="{StaticResource SectionTitle}" />
@@ -277,7 +322,7 @@
                         <TextBox x:Name="RawLines" FontFamily="Consolas" FontSize="11.5" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" TextWrapping="NoWrap" />
                     </DockPanel>
                 </TabItem>
-                <TabItem Header="Settings">
+                <TabItem x:Name="SettingsTab" Header="Settings">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel Margin="10">
                             <TextBlock x:Name="ConnectionTitle" Text="Glove connection" Style="{StaticResource SectionTitle}" />
@@ -338,6 +383,10 @@
                             </Grid>
                             <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="Leave DTR/RTS off for ESP32 boards with auto-reset (turning them on can reset the board or put it in download mode). Paired Bluetooth gloves also appear as COM ports, so Serial works for them too." />
                             <TextBlock Text="App" Style="{StaticResource SectionTitle}" Margin="0,18,0,6" />
+                            <WrapPanel>
+                                <TextBlock Text="Theme" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <ComboBox x:Name="ThemeCombo" MinWidth="120" ToolTip="Dark or light look" />
+                            </WrapPanel>
                             <CheckBox x:Name="LaunchWithSteamVrCheck" Content="Launch with SteamVR" />
                             <CheckBox x:Name="StartHiddenCheck" Content="Start hidden in the tray (otherwise the window opens)" />
                             <CheckBox x:Name="ExitWithSteamVrCheck" Content="Exit when SteamVR closes (only when SteamVR launched the helper)" />
@@ -351,7 +400,7 @@
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>
-                <TabItem Header="Log">
+                <TabItem x:Name="LogTab" Header="Log">
                     <TextBox x:Name="LogBox" Margin="10" FontFamily="Consolas" FontSize="11.5" IsReadOnly="True" VerticalScrollBarVisibility="Auto" TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" />
                 </TabItem>
             </TabControl>

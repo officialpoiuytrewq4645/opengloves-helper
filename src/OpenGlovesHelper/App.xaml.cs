@@ -86,6 +86,12 @@ public partial class App : System.Windows.Application
         if (!settings.StartHiddenInTray && !forceHidden)
         {
             _window.Show();
+            // first run: nothing set up yet -> open setup
+            bool nothingConfigured = settings.Left.Connection == Core.Connections.ConnectionType.None && settings.Right.Connection == Core.Connections.ConnectionType.None;
+            if (!simulating && nothingConfigured && !settings.Setup.Finished) SetupWindow.Open(_controller, _window, step: null);
+            // test hook: --open-setup[=step] opens setup straight away (screenshots, UI checks)
+            if (e.Args.FirstOrDefault(arg => arg.StartsWith("--open-setup", StringComparison.OrdinalIgnoreCase)) is { } openSetup)
+                SetupWindow.Open(_controller, _window, int.TryParse(openSetup.Split('=').ElementAtOrDefault(1), out int step) ? step : null);
         }
         _showEvent = new EventWaitHandle(initialState: false, EventResetMode.AutoReset, "Local\\OpenGlovesHelper.Show");
         Thread thread = new Thread((ThreadStart)delegate
@@ -141,6 +147,13 @@ public partial class App : System.Windows.Application
         {
             settings.Right.Connection = ConnectionType.Simulated;
         }
+        // test hook: --simulate-bars = finished values only (no raw mode) with force feedback, like a stock P4
+        if (args.Contains("--simulate-bars"))
+            foreach (var hand in new[] { settings.Left, settings.Right })
+            {
+                hand.Raw.Enabled = false;
+                hand.ForceFeedbackEnabled = true;
+            }
         Log.Info("Simulating gloves: " + which + " (settings won't be saved this session)");
         return true;
     }

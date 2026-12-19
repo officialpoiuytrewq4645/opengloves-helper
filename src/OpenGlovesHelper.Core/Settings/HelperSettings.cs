@@ -173,6 +173,13 @@ public sealed class HandSettings
     public RawSensorSettings Raw { get; set; } = new();
 }
 
+/// <summary>Where the setup window was left, so it can carry on from there (bench testing skips the tracker step).</summary>
+public sealed class SetupProgress
+{
+    public int LastStep { get; set; }
+    public bool Finished { get; set; }
+}
+
 public enum AppTheme
 {
     Dark,
@@ -182,6 +189,14 @@ public enum AppTheme
 public sealed class AppSettings
 {
     public AppTheme Theme { get; set; } = AppTheme.Dark;
+
+    // Advanced view: every tab and control. Off = Home + Settings, with setup doing the rest.
+    public bool AdvancedView { get; set; }
+
+    // "I'll try it later" on the helper-firmware suggestion hides it until then
+    public DateTime? FirmwareTipSnoozedUntil { get; set; }
+
+    public SetupProgress Setup { get; set; } = new();
 
     public HandSettings Left { get; set; } = new();
     public HandSettings Right { get; set; } = new();
