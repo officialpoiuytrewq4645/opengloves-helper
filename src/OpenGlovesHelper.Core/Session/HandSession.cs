@@ -22,13 +22,13 @@ namespace OpenGlovesHelper.Core.Session;
 
 /// <summary>
 /// Which firmware the glove runs. Stock LucidGloves firmware (P4/P5 from LucidVR) never answers the helper's ZInfo
-/// probe; the katzmod firmware does, and only it understands the other Z commands (raw mode, on-glove calibration).
+/// probe; the OpenGloves Helper firmware does, and only it understands the other Z commands (raw mode, on-glove calibration).
 /// </summary>
 public enum GloveFirmware
 {
     Unknown, // not asked yet / still waiting for an answer
-    Stock,
-    Katzmod,
+    Standard,       // LucidGloves firmware that doesn't answer (LucidVR stock P4/P5, DieKatzchen's katzmod, ...)
+    HelperFirmware, // OpenGloves Helper firmware (answers ZInfo; 4.2-katzmod builds too)
 }
 
 public enum GloveStatus
@@ -137,8 +137,8 @@ public sealed class HandSession : IDisposable
 
     public GloveFirmware Firmware { get; private set; }
 
-    // katzmod-only features (raw sensor mode, fitting circles, calibration stored on the glove)
-    public bool SupportsHelperCommands => Firmware == GloveFirmware.Katzmod;
+    // helper-firmware-only features (raw sensor mode, fitting circles, calibration stored on the glove)
+    public bool SupportsHelperCommands => Firmware == GloveFirmware.HelperFirmware;
 
     public int? GloveCalibratedFingers { get; private set; }
 
@@ -634,17 +634,17 @@ public sealed class HandSession : IDisposable
             }
             else
             {
-                Firmware = GloveFirmware.Stock;
-                Log.Info($"{Hand.ToDisplayName()}: no reply to ZInfo - treating the glove as stock LucidGloves firmware (raw mode and on-glove calibration are off)");
+                Firmware = GloveFirmware.Standard;
+                Log.Info($"{Hand.ToDisplayName()}: no reply to ZInfo - treating the glove as standard LucidGloves firmware (raw mode and on-glove calibration are off)");
             }
         }
 
         bool wantRaw = Settings.Raw.Enabled;
-        if (Firmware != GloveFirmware.Katzmod)
+        if (Firmware != GloveFirmware.HelperFirmware)
         {
             // stock firmware can't do raw mode; never send it Z commands it would read as force feedback values
-            RawModeProblem = wantRaw && Firmware == GloveFirmware.Stock
-                ? "This glove runs stock LucidGloves firmware: the finger maths runs on the glove. Raw sensor mode needs the katzmod firmware."
+            RawModeProblem = wantRaw && Firmware == GloveFirmware.Standard
+                ? "This glove runs standard LucidGloves firmware: the finger maths runs on the glove. Raw sensor mode needs the OpenGloves Helper firmware (Port my firmware)."
                 : null;
             return;
         }
@@ -667,7 +667,7 @@ public sealed class HandSession : IDisposable
         {
             if (_rawRequestAttempts >= 8)
             {
-                RawModeProblem = (wantRaw ? "Glove didn't switch to raw mode (firmware older than 4.1-katzmod?)" : "Glove is still sending raw data");
+                RawModeProblem = (wantRaw ? "Glove didn't switch to raw mode (firmware too old?)" : "Glove is still sending raw data");
                 return;
             }
             _rawRequestAttempts++;
@@ -690,8 +690,8 @@ public sealed class HandSession : IDisposable
             result = line;
             int length = "Z:info ".Length;
             GloveInfo = result.Substring(length, result.Length - length);
-            if (Firmware != GloveFirmware.Katzmod) Log.Info($"{Hand.ToDisplayName()}: katzmod firmware detected ({GloveInfo})");
-            Firmware = GloveFirmware.Katzmod;
+            if (Firmware != GloveFirmware.HelperFirmware) Log.Info($"{Hand.ToDisplayName()}: OpenGloves Helper firmware detected ({GloveInfo})");
+            Firmware = GloveFirmware.HelperFirmware;
             Match match = Regex.Match(GloveInfo, "appcal=(\\d+)");
             GloveCalibratedFingers = (match.Success ? new int?(int.Parse(match.Groups[1].Value)) : null);
             if (GloveCalibratedFingers == 0 && Settings.GloveHasAppCalibration)

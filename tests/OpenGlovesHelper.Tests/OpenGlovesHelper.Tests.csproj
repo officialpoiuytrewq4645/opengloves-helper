@@ -25,6 +25,10 @@
     <ProjectReference Include="..\..\src\OpenGlovesHelper.Core\OpenGlovesHelper.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
 
 

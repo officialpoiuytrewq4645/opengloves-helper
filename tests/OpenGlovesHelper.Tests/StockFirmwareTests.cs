@@ -54,7 +54,7 @@ public class StockFirmwareTests(ITestOutputHelper output)
             glove.ButtonA = true;
 
             Assert.True(WaitFor(() => session.GloveLive, 3000), "glove never went live");
-            Assert.True(WaitFor(() => session.Firmware == GloveFirmware.Stock, 8000), "not recognised as stock firmware");
+            Assert.True(WaitFor(() => session.Firmware == GloveFirmware.Standard, 8000), "not recognised as stock firmware");
             Assert.False(session.SupportsHelperCommands);
 
             var latest = session.History.Latest;
@@ -87,8 +87,8 @@ public class StockFirmwareTests(ITestOutputHelper output)
         var (session, glove) = Start(new StockLucidGlove(StockEncoding.AlphaP5, forceFeedback: true), settings => settings.Raw.Enabled = true);
         using (session)
         {
-            Assert.True(WaitFor(() => session.Firmware == GloveFirmware.Stock, 8000));
-            Assert.True(WaitFor(() => session.RawModeProblem?.Contains("stock LucidGloves firmware") == true, 3000), session.RawModeProblem);
+            Assert.True(WaitFor(() => session.Firmware == GloveFirmware.Standard, 8000));
+            Assert.True(WaitFor(() => session.RawModeProblem?.Contains("standard LucidGloves firmware") == true, 3000), session.RawModeProblem);
             Thread.Sleep(2000);
             Assert.DoesNotContain(glove.CommandLinesReceived, line => line.StartsWith("ZRaw"));
             Assert.False(session.RawModeActive);

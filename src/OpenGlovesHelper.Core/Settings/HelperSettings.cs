@@ -50,7 +50,7 @@ public sealed class ButtonMapping
 /// <summary>Firmware raw mode: the glove sends unprocessed Hall readings and the helper does the sin/cos maths.</summary>
 public sealed class RawSensorSettings
 {
-    // Ask the glove for raw data (command "ZRaw 1"). Needs the 4.1-katzmod firmware or newer.
+    // Ask the glove for raw data (command "ZRaw 1"). Needs the OpenGloves Helper firmware.
     public bool Enabled { get; set; }
 
     public int MedianWindow { get; set; } = 1; // packets are slow: a median here adds a lot of lag (see GloveSim)

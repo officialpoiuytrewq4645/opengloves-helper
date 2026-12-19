@@ -47,7 +47,7 @@ public sealed class SimulatedGloveConnection : GloveConnectionBase
     {
         if (data.Trim().Length > 0) LastWritten = data;
 
-        // behave like the 4.1-katzmod firmware's command handler
+        // behave like the OpenGloves Helper firmware's command handler
         foreach (var line in data.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             if (!line.StartsWith('Z')) continue;
