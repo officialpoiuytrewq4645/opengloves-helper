@@ -1,0 +1,225 @@
+using System;
+using System.CodeDom.Compiler;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Forms;
+using System.Windows.Threading;
+using OpenGlovesHelper.Core;
+using OpenGlovesHelper.Core.Connections;
+using OpenGlovesHelper.Core.Settings;
+
+namespace OpenGlovesHelper;
+
+public partial class App : System.Windows.Application
+{
+    private const string InstanceMutexName = "Local\\OpenGlovesHelper.Instance";
+
+    private const string ShowEventName = "Local\\OpenGlovesHelper.Show";
+
+    private Mutex? _instanceMutex;
+
+    private EventWaitHandle? _showEvent;
+
+    private AppController? _controller;
+
+    private MainWindow? _window;
+
+    private NotifyIcon? _trayIcon;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        _instanceMutex = new Mutex(initiallyOwned: true, "Local\\OpenGlovesHelper.Instance", out var isFirstInstance);
+        if (!isFirstInstance)
+        {
+            try
+            {
+                EventWaitHandle.OpenExisting("Local\\OpenGlovesHelper.Show").Set();
+            }
+            catch
+            {
+            }
+            Shutdown();
+            return;
+        }
+        bool launchedBySteamVr = e.Args.Contains("--steamvr");
+        bool forceHidden = e.Args.Contains("--hidden");
+        Log.UseFile(Path.Combine(SettingsStore.DefaultDirectory, "helper.log"));
+        base.DispatcherUnhandledException += delegate(object _, DispatcherUnhandledExceptionEventArgs args)
+        {
+            Log.Error($"Unhandled UI exception: {args.Exception}");
+            args.Handled = true;
+        };
+        AppDomain.CurrentDomain.UnhandledException += delegate(object _, UnhandledExceptionEventArgs args)
+        {
+            Log.Error($"Unhandled exception: {args.ExceptionObject}");
+        };
+        TaskScheduler.UnobservedTaskException += delegate(object? _, UnobservedTaskExceptionEventArgs args)
+        {
+            Log.Warn("Unobserved task exception: " + args.Exception.InnerException?.Message);
+            args.SetObserved();
+        };
+        AppSettings settings = SettingsStore.Load();
+        bool simulating = ApplyCommandLine(settings, e.Args);
+        _controller = new AppController(settings, launchedBySteamVr, !simulating);
+        _controller.SteamVrExited += delegate
+        {
+            base.Dispatcher.BeginInvoke((Action)delegate
+            {
+                if (_controller.LaunchedBySteamVr && _controller.Settings.ExitWithSteamVr)
+                {
+                    ExitApplication();
+                }
+            });
+        };
+        _controller.Start();
+        _window = new MainWindow(_controller);
+        CreateTrayIcon();
+        if (!settings.StartHiddenInTray && !forceHidden)
+        {
+            _window.Show();
+        }
+        _showEvent = new EventWaitHandle(initialState: false, EventResetMode.AutoReset, "Local\\OpenGlovesHelper.Show");
+        Thread thread = new Thread((ThreadStart)delegate
+        {
+            while (_showEvent.WaitOne())
+            {
+                base.Dispatcher.BeginInvoke(new Action(ShowWindow));
+            }
+        });
+        thread.IsBackground = true;
+        thread.Name = "Show listener";
+        thread.Start();
+    }
+
+    private static bool ApplyCommandLine(AppSettings settings, string[] args)
+    {
+        bool overridden = false;
+        foreach (string item in args.Where((string arg) => arg.StartsWith("--serial=", StringComparison.OrdinalIgnoreCase)))
+        {
+            int length = "--serial=".Length;
+            string[] parts = item.Substring(length, item.Length - length).Split(':');
+            if (parts.Length == 2)
+            {
+                HandSettings obj = (parts[0].Equals("left", StringComparison.OrdinalIgnoreCase) ? settings.Left : settings.Right);
+                obj.Connection = ConnectionType.Serial;
+                obj.SerialPort = parts[1];
+                Log.Info($"Test override: {parts[0]} glove on serial {parts[1]} (settings won't be saved this session)");
+                overridden = true;
+            }
+        }
+        string simulate = args.FirstOrDefault((string arg) => arg.StartsWith("--simulate", StringComparison.OrdinalIgnoreCase));
+        if (simulate == null)
+        {
+            return overridden;
+        }
+        object obj2;
+        if (!simulate.Contains('='))
+        {
+            obj2 = "both";
+        }
+        else
+        {
+            string current = simulate;
+            int length = simulate.IndexOf('=') + 1;
+            obj2 = current.Substring(length, current.Length - length);
+        }
+        string which = (string)obj2;
+        if ((which == "left" || which == "both") ? true : false)
+        {
+            settings.Left.Connection = ConnectionType.Simulated;
+        }
+        if ((which == "right" || which == "both") ? true : false)
+        {
+            settings.Right.Connection = ConnectionType.Simulated;
+        }
+        Log.Info("Simulating gloves: " + which + " (settings won't be saved this session)");
+        return true;
+    }
+
+    private void CreateTrayIcon()
+    {
+        ContextMenuStrip menu = new ContextMenuStrip();
+        menu.Items.Add("Show", null, delegate
+        {
+            ShowWindow();
+        });
+        menu.Items.Add("Reconnect gloves", null, delegate
+        {
+            _controller?.Left.Reconnect();
+            _controller?.Right.Reconnect();
+        });
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Exit", null, delegate
+        {
+            ExitApplication();
+        });
+        _trayIcon = new NotifyIcon
+        {
+            Icon = CreateIcon(),
+            Text = "OpenGloves Helper",
+            Visible = true,
+            ContextMenuStrip = menu
+        };
+        _trayIcon.DoubleClick += delegate
+        {
+            ShowWindow();
+        };
+    }
+
+    private static Icon CreateIcon()
+    {
+        using Bitmap bitmap = new Bitmap(32, 32);
+        using (Graphics graphics = Graphics.FromImage(bitmap))
+        {
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            graphics.Clear(Color.Transparent);
+            using SolidBrush palm = new SolidBrush(Color.FromArgb(47, 111, 235));
+            graphics.FillEllipse(palm, 6, 14, 20, 16);
+            for (int finger = 0; finger < 4; finger++)
+            {
+                graphics.FillRectangle(palm, 8f + (float)finger * 4.5f, 3f + Math.Abs((float)finger - 1.5f) * 2f, 3.5f, 14f);
+            }
+            graphics.FillRectangle(palm, 2f, 15f, 8f, 3.5f);
+        }
+        return Icon.FromHandle(bitmap.GetHicon());
+    }
+
+    private void ShowWindow()
+    {
+        if (_window != null)
+        {
+            _window.Show();
+            if (_window.WindowState == WindowState.Minimized)
+            {
+                _window.WindowState = WindowState.Normal;
+            }
+            _window.Activate();
+        }
+    }
+
+    private void ExitApplication()
+    {
+        if (_trayIcon != null)
+        {
+            _trayIcon.Visible = false;
+        }
+        _window?.ExitApplication();
+        _controller?.Dispose();
+        Log.Info("Helper exited");
+        Shutdown();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _trayIcon?.Dispose();
+        _instanceMutex?.Dispose();
+        base.OnExit(e);
+    }
+}

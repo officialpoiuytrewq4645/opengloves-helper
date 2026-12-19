@@ -1,0 +1,52 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{DA8FCD95-DDED-43F5-83F5-10FDC96F9523}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenGlovesHelper.Core", "src\OpenGlovesHelper.Core\OpenGlovesHelper.Core.csproj", "{00E154F2-664F-4E1C-B8B1-0AFDBC785F58}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenGlovesHelper", "src\OpenGlovesHelper\OpenGlovesHelper.csproj", "{F7DB8DBA-3E50-408C-B8F4-4E8F8913025E}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{905D01DB-8318-43FA-89F5-0A1D461D45D1}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenGlovesHelper.Tests", "tests\OpenGlovesHelper.Tests\OpenGlovesHelper.Tests.csproj", "{73C216C7-0C3A-4630-B93E-637E9BF981F7}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{5CFF77E2-1543-4D9F-B806-B6EE63D306A2}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GloveSim", "tools\GloveSim\GloveSim.csproj", "{2E62ACA5-032B-4AA9-8A21-6F3886048601}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{00E154F2-664F-4E1C-B8B1-0AFDBC785F58}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{00E154F2-664F-4E1C-B8B1-0AFDBC785F58}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{00E154F2-664F-4E1C-B8B1-0AFDBC785F58}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{00E154F2-664F-4E1C-B8B1-0AFDBC785F58}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F7DB8DBA-3E50-408C-B8F4-4E8F8913025E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F7DB8DBA-3E50-408C-B8F4-4E8F8913025E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F7DB8DBA-3E50-408C-B8F4-4E8F8913025E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F7DB8DBA-3E50-408C-B8F4-4E8F8913025E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{73C216C7-0C3A-4630-B93E-637E9BF981F7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{73C216C7-0C3A-4630-B93E-637E9BF981F7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{73C216C7-0C3A-4630-B93E-637E9BF981F7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{73C216C7-0C3A-4630-B93E-637E9BF981F7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2E62ACA5-032B-4AA9-8A21-6F3886048601}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2E62ACA5-032B-4AA9-8A21-6F3886048601}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2E62ACA5-032B-4AA9-8A21-6F3886048601}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2E62ACA5-032B-4AA9-8A21-6F3886048601}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{00E154F2-664F-4E1C-B8B1-0AFDBC785F58} = {DA8FCD95-DDED-43F5-83F5-10FDC96F9523}
+		{F7DB8DBA-3E50-408C-B8F4-4E8F8913025E} = {DA8FCD95-DDED-43F5-83F5-10FDC96F9523}
+		{73C216C7-0C3A-4630-B93E-637E9BF981F7} = {905D01DB-8318-43FA-89F5-0A1D461D45D1}
+		{2E62ACA5-032B-4AA9-8A21-6F3886048601} = {5CFF77E2-1543-4D9F-B806-B6EE63D306A2}
+	EndGlobalSection
+EndGlobal
