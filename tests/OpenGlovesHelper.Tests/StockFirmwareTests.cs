@@ -95,16 +95,55 @@ public class StockFirmwareTests(ITestOutputHelper output)
         }
     }
 
-    [Fact]
-    public void ForceFeedbackReachesStockServos()
+    [Theory]
+    [InlineData(StockEncoding.AlphaP4)]
+    [InlineData(StockEncoding.Legacy)]
+    public void ForceFeedbackReachesStockServos(StockEncoding encoding)
     {
-        var (session, glove) = Start(new StockLucidGlove(StockEncoding.AlphaP4, forceFeedback: true), settings => settings.ForceFeedbackEnabled = true);
+        var (session, glove) = Start(new StockLucidGlove(encoding, forceFeedback: true), settings => settings.ForceFeedbackEnabled = true);
         using (session)
         {
             Assert.True(WaitFor(() => session.GloveLive, 3000));
+            Thread.Sleep(200); // a packet or two, so the helper knows which encoding the glove speaks
             session.SendForceFeedback([0, 250, 500, 750, 1000], "test");
             Assert.True(WaitFor(() => glove.ServoValues.SequenceEqual([0, 250, 500, 750, 1000]), 2000),
                 $"servos at {string.Join(",", glove.ServoValues)}");
+        }
+    }
+
+    [Fact]
+    public void ArduinoNanoRangeIsDetected()
+    {
+        // Prototype 3.1 on an Arduino Nano: old legacy encoding, no force feedback, values 0..1023
+        var (session, glove) = Start(new StockLucidGlove(StockEncoding.Legacy, forceFeedback: false, analogMax: 1023));
+        using (session)
+        {
+            glove.Fingers = [1023, 512, 0, 0, 0];
+            Assert.True(WaitFor(() => session.Settings.MaxAnalogValue == 1023, 15000), "Nano range never detected");
+            Assert.True(WaitFor(() => session.History.Latest?.Raw.Curl[0] > 0.99f, 2000), "full curl doesn't read as full");
+            Assert.True(WaitFor(() => MathF.Abs(session.History.Latest!.Value.Raw.JoystickX) < 0.01f, 2000), "joystick not centred");
+        }
+    }
+
+    [Fact]
+    public void Esp32RangeIsRestoredAfterANanoSetting()
+    {
+        var (session, glove) = Start(new StockLucidGlove(StockEncoding.AlphaP4, forceFeedback: true), settings => settings.MaxAnalogValue = 1023);
+        using (session)
+        {
+            Assert.True(WaitFor(() => session.Settings.MaxAnalogValue == 4095, 10000), "ESP32 range never restored");
+        }
+    }
+
+    [Fact]
+    public void CustomRangeIsLeftAlone()
+    {
+        var (session, glove) = Start(new StockLucidGlove(StockEncoding.Legacy, forceFeedback: false, analogMax: 1023), settings => settings.MaxAnalogValue = 2000);
+        using (session)
+        {
+            Assert.True(WaitFor(() => session.Firmware == GloveFirmware.Standard, 8000));
+            Thread.Sleep(4000);
+            Assert.Equal(2000, session.Settings.MaxAnalogValue);
         }
     }
 
@@ -136,9 +175,10 @@ public enum StockEncoding
 /// then - with USING_FORCE_FEEDBACK - wait up to 1 s for a line (Serial.readBytesUntil). A line of 5+ characters is
 /// decoded as servo values (missing fingers = 0) and checked for the three special commands. It never replies.
 /// </summary>
-public sealed class StockLucidGlove(StockEncoding encoding, bool forceFeedback) : GloveConnectionBase
+public sealed class StockLucidGlove(StockEncoding encoding, bool forceFeedback, int analogMax = 4095) : GloveConnectionBase
 {
-    private const int AnalogMax = 4095;
+    // ANALOG_MAX: 4095 on an ESP32, 1023 on an Arduino Nano
+    private int AnalogMax => analogMax;
     private static readonly string[] SpecialCommands = ["SaveInter", "SaveTravel", "ClearData"];
 
     private readonly object _lock = new();
@@ -195,11 +235,11 @@ public sealed class StockLucidGlove(StockEncoding encoding, bool forceFeedback) 
     {
         var fingers = Fingers;
         if (encoding == StockEncoding.Legacy)
-            return $"{fingers[0]}&{fingers[1]}&{fingers[2]}&{fingers[3]}&{fingers[4]}&2048&2048&0&0&{(ButtonA ? 1 : 0)}&0&0&0\n";
+            return $"{fingers[0]}&{fingers[1]}&{fingers[2]}&{fingers[3]}&{fingers[4]}&{AnalogMax / 2}&{AnalogMax / 2}&0&0&{(ButtonA ? 1 : 0)}&0&0&0\n";
 
         string splay = encoding == StockEncoding.AlphaP5 ? "(AB)2048(BB)2048(CB)2048(DB)2048(EB)2048" : "";
         int trigger = fingers[1] > AnalogMax / 2 ? (fingers[1] - AnalogMax / 2) * 2 : 0;
-        return $"A{fingers[0]}B{fingers[1]}C{fingers[2]}D{fingers[3]}E{fingers[4]}F2048G2048P{trigger}{(ButtonA ? "J" : "")}{splay}\n";
+        return $"A{fingers[0]}B{fingers[1]}C{fingers[2]}D{fingers[3]}E{fingers[4]}F{AnalogMax / 2}G{AnalogMax / 2}P{trigger}{(ButtonA ? "J" : "")}{splay}\n";
     }
 
     private void Run()
@@ -236,8 +276,18 @@ public sealed class StockLucidGlove(StockEncoding encoding, bool forceFeedback) 
     {
         if (line.Contains('Z')) lock (CommandLinesReceived) CommandLinesReceived.Add(line.Trim());
 
-        // decodeData: servo values from A..E (missing = 0), then special commands
         var servos = new int[5];
+        if (encoding == StockEncoding.Legacy)
+        {
+            // LegacyEncoding::decodeData: strtok on '&', atoi each token ("A250B..." = 0)
+            var tokens = line.Split('&', StringSplitOptions.RemoveEmptyEntries);
+            for (int finger = 0; finger < 5 && finger < tokens.Length; finger++)
+                servos[finger] = int.TryParse(new string(tokens[finger].TakeWhile(char.IsAsciiDigit).ToArray()), out int value) ? value : 0;
+            ServoValues = servos;
+            return;
+        }
+
+        // decodeData: servo values from A..E (missing = 0), then special commands
         for (int finger = 0; finger < 5; finger++)
         {
             int index = line.IndexOf((char)('A' + finger));

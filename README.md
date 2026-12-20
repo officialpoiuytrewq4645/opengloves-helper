@@ -1,13 +1,14 @@
 # OpenGloves Helper
 
-A Windows app that connects your **LucidGloves** (Prototype 4, Prototype 5 and mods) to **SteamVR**. It replaces the
+A Windows app that connects your **LucidGloves** (Prototype 3.1, 4, 5 and mods) to **SteamVR**. It replaces the
 OpenGloves UI and moves all the glove handling out of SteamVR: if a glove drops out, SteamVR keeps running and the
 app reconnects on its own.
 
 ![Home with bars and force feedback](docs/images/home-bars-ffb.png)
 
-- **Works with stock firmware.** LucidVR's P4/P5 firmware over USB or Bluetooth (alpha or legacy encoding, force
-  feedback, buttons, splay). Nothing to reflash.
+- **Works with stock firmware.** LucidVR's P3.1/P4/P5 firmware over USB or Bluetooth (alpha or legacy encoding, force
+  feedback, buttons, splay), on an ESP32 or an Arduino Nano (the value range is detected by itself). Nothing to reflash.
+  Wi-Fi firmware (`COMM_WIFISERIAL`) isn't supported - use USB or Bluetooth.
 - **Setup that walks you through it**: connect, check the fingers, calibrate, pick the tracker on your hand, and a
   SteamVR check that fixes the usual problems. Close it at any step (bench testing) and carry on later.
 - **Calibration in the app**: ranges, open/closed poses, invert, filters (smoothing, One Euro, median), applied live
@@ -51,7 +52,7 @@ firmware commands, the log. Everything has hover help.
 
 | Your glove runs | What you get |
 |---|---|
-| LucidVR firmware (P4, P5) or DieKatzchen's katzmod | Everything above except the sin/cos extras. Leave the firmware as it is. |
+| LucidVR firmware (P3.1, P4, P5) or DieKatzchen's katzmod | Everything above except the sin/cos extras. Leave the firmware as it is. |
 | **OpenGloves Helper firmware** | Sensor circles in the app, calibration stored on the glove, Bluetooth LE, haptics motor, live tuning. |
 
 **Moving to the helper firmware:** Home or setup step 2 > **Port my firmware...** > pick the folder of the firmware you

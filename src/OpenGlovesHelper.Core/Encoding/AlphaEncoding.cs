@@ -188,6 +188,10 @@ public static class AlphaEncoding
     public static string EncodeForceFeedback(ReadOnlySpan<short> values) =>
         string.Create(CultureInfo.InvariantCulture, $"A{values[0]}B{values[1]}C{values[2]}D{values[3]}E{values[4]}\n");
 
+    /// <summary>Force feedback for stock firmware built with ENCODE_LEGACY: "thumb&index&middle&ring&pinky".</summary>
+    public static string EncodeLegacyForceFeedback(ReadOnlySpan<short> values) =>
+        string.Create(CultureInfo.InvariantCulture, $"{values[0]}&{values[1]}&{values[2]}&{values[3]}&{values[4]}\n");
+
     public static string EncodeHaptic(float frequency, float durationSeconds, float amplitude) =>
         string.Create(CultureInfo.InvariantCulture, $"F{frequency:F2}G{durationSeconds:F2}H{amplitude:F2}\n");
 

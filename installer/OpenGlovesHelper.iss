@@ -1,10 +1,10 @@
 ; OpenGloves Helper installer (Inno Setup 6). Built by tools\build-release.ps1, which passes:
-;   /DAppVersion=0.9.0  /DSourceDir=<folder with app\ and driver\opengloves_helper\>  /DOutputDir=<where Setup.exe goes>
+;   /DAppVersion=0.9.1  /DSourceDir=<folder with app\ and driver\opengloves_helper\>  /DOutputDir=<where Setup.exe goes>
 ; Per-user install (no admin prompt): the app, the SteamVR driver beside it, registered with SteamVR on install and
 ; unregistered on uninstall (by the app itself: OpenGlovesHelper.exe --register-driver / --unregister-driver).
 
 #ifndef AppVersion
-  #define AppVersion "0.9.0"
+  #define AppVersion "0.9.1"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\out"

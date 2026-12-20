@@ -65,6 +65,9 @@ public sealed class HandSession : IDisposable
     private readonly float[] _autoRangeMax = new float[10];
 
     private volatile bool _lastPacketWasRaw;
+    private int _highestValueSeen;
+    private volatile bool _gloveSendsLegacy;
+    private int _rangePacketsSeen;
 
     private bool _lastWantRaw;
 
@@ -413,6 +416,9 @@ public sealed class HandSession : IDisposable
         LastGloveReply = null;
         RawModeProblem = null;
         _lastPacketWasRaw = false;
+        _highestValueSeen = 0;
+        _rangePacketsSeen = 0;
+        _gloveSendsLegacy = false;
         History.Clear();
         IGloveConnection connection = (Settings.Enabled ? CreateConnection(Settings) : null);
         if (connection == null)
@@ -484,6 +490,35 @@ public sealed class HandSession : IDisposable
         });
     }
 
+    public const int NanoAnalogMax = 1023, Esp32AnalogMax = 4095;
+    private const int RangeDetectionPackets = 200;
+
+    /// <summary>
+    /// Stock firmware sends 0..ANALOG_MAX: 1023 on an Arduino Nano (and in old Prototype 3 firmware, where it is set by
+    /// hand), 4095 on an ESP32, and it can't tell us which. The joystick always sits near ANALOG_MAX/2 (even when blank),
+    /// so the highest value seen settles it within a second. Only flips between the two defaults, never a custom value.
+    /// </summary>
+    private void DetectValueRange(GloveFrame frame)
+    {
+        if (Firmware != GloveFirmware.Standard) return;
+        foreach (var pair in frame.RawValues)
+            if (pair.Key is "A" or "B" or "C" or "D" or "E" or "F" or "G" && pair.Value > _highestValueSeen) _highestValueSeen = pair.Value;
+        _rangePacketsSeen++;
+
+        int current = Settings.MaxAnalogValue;
+        if (current == NanoAnalogMax && _highestValueSeen > NanoAnalogMax)
+        {
+            Settings.MaxAnalogValue = Esp32AnalogMax;
+            Log.Info($"{Hand.ToDisplayName()}: glove sent {_highestValueSeen} - values go to {Esp32AnalogMax} (ESP32), max analog value set to {Esp32AnalogMax}");
+        }
+        else if (current == Esp32AnalogMax && _rangePacketsSeen >= RangeDetectionPackets && _highestValueSeen <= NanoAnalogMax
+                 && frame.RawValues.ContainsKey("F") && _highestValueSeen > 0)
+        {
+            Settings.MaxAnalogValue = NanoAnalogMax;
+            Log.Info($"{Hand.ToDisplayName()}: nothing above {NanoAnalogMax} in {_rangePacketsSeen} packets - Arduino Nano range, max analog value set to {NanoAnalogMax}");
+        }
+    }
+
     private void HandleLine(string line)
     {
         long ticks = DateTime.UtcNow.Ticks;
@@ -508,6 +543,8 @@ public sealed class HandSession : IDisposable
         }
         raw.TimestampTicks = ticks;
         Metrics.RecordPacket(line, ticks);
+        _gloveSendsLegacy = line.Contains('&');
+        DetectValueRange(raw);
         HandleFrame(raw);
         // stock firmware with force feedback waits up to 1 s for a line after every packet (Serial.readBytesUntil):
         // answer each packet so it keeps streaming. Serial-style links only (stock firmware has no BLE).
@@ -725,7 +762,8 @@ public sealed class HandSession : IDisposable
         LastForceFeedbackTime = DateTime.UtcNow;
         if (Settings.ForceFeedbackEnabled)
         {
-            Write(AlphaEncoding.EncodeForceFeedback(values));
+            // firmware built with ENCODE_LEGACY reads servo values as "a&b&c&d&e" (strtok on '&'), not "A..B..C.."
+            Write(_gloveSendsLegacy ? AlphaEncoding.EncodeLegacyForceFeedback(values) : AlphaEncoding.EncodeForceFeedback(values));
         }
     }
 
@@ -733,7 +771,8 @@ public sealed class HandSession : IDisposable
     {
         LastHaptic = haptic;
         LastHapticTime = DateTime.UtcNow;
-        if (Settings.HapticsEnabled)
+        // legacy firmware has no vibration and would read the line as servo values (thumb = 0)
+        if (Settings.HapticsEnabled && !_gloveSendsLegacy)
         {
             Write(AlphaEncoding.EncodeHaptic(haptic.Frequency, haptic.DurationSeconds, haptic.Amplitude));
         }

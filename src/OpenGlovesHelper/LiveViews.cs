@@ -72,7 +72,12 @@ public static class LiveViews
     {
         GloveFirmware.HelperFirmware => "Firmware: OpenGloves Helper firmware" +
             (System.Text.RegularExpressions.Regex.Match(session.GloveInfo ?? "", @"fw=(\S+)") is { Success: true } version ? $" {version.Groups[1].Value}" : ""),
-        GloveFirmware.Standard => "Firmware: standard LucidGloves firmware",
+        GloveFirmware.Standard => "Firmware: standard LucidGloves firmware" + session.Settings.MaxAnalogValue switch
+        {
+            HandSession.NanoAnalogMax => " (values 0-1023, Arduino)",
+            HandSession.Esp32AnalogMax => " (values 0-4095, ESP32)",
+            var custom => $" (values 0-{custom})",
+        },
         _ => session.GloveLive ? "Firmware: checking…" : "",
     };
 }
