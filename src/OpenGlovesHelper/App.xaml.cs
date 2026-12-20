@@ -35,6 +35,12 @@ public partial class App : System.Windows.Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (RunInstallCommand(e.Args) is { } exitCode)
+        {
+            Shutdown(exitCode);
+            return;
+        }
+
         _instanceMutex = new Mutex(initiallyOwned: true, "Local\\OpenGlovesHelper.Instance", out var isFirstInstance);
         if (!isFirstInstance)
         {
@@ -246,4 +252,41 @@ public partial class App : System.Windows.Application
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool SetWindowPos(IntPtr window, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
+
+    /// <summary>
+    /// Installer modes (no window): --register-driver "folder", --unregister-driver "folder", --disable-steam-opengloves.
+    /// Each writes a line to %TEMP%\OpenGlovesHelper-install.log. Returns the exit code, or null for a normal start.
+    /// </summary>
+    private static int? RunInstallCommand(string[] args)
+    {
+        if (args.Length == 0 || args[0] is not ("--register-driver" or "--unregister-driver" or "--disable-steam-opengloves")) return null;
+        string message;
+        int code = 0;
+        try
+        {
+            message = args[0] switch
+            {
+                "--register-driver" when args.Length > 1 => Core.SteamVr.SteamVrRegistration.RegisterDriver(args[1]),
+                "--unregister-driver" when args.Length > 1 => Core.SteamVr.SteamVrRegistration.UnregisterDriver(args[1]),
+                "--disable-steam-opengloves" => Core.SteamVr.SteamVrRegistration.DisableSteamOpenGloves(),
+                _ => "missing folder argument",
+            };
+        }
+        catch (Exception exception)
+        {
+            message = $"{args[0]} failed: {exception.Message}";
+            code = 1;
+        }
+
+        try
+        {
+            File.AppendAllText(Path.Combine(Path.GetTempPath(), "OpenGlovesHelper-install.log"), $"{DateTime.Now:s} {message}{Environment.NewLine}");
+        }
+        catch
+        {
+            // the log is best effort
+        }
+
+        return code;
+    }
 }
