@@ -18,7 +18,7 @@ public class FirmwarePorterTests(ITestOutputHelper output)
         FirmwareConfig.Load(Path.Combine(AppContext.BaseDirectory, "Fixtures", "firmware", name));
 
     // the helper firmware's own config is the template
-    private static FirmwareConfig Template => Fixture("poi-left-glove.ino");
+    private static FirmwareConfig Template => Fixture("helper-firmware-sincos-mux-ble.ino");
 
     [Fact]
     public void ParsesBlocksFlagsAndMultiLineDefines()
@@ -130,7 +130,7 @@ public class FirmwarePorterTests(ITestOutputHelper output)
 
             string template = Path.Combine(work, "template");
             Directory.CreateDirectory(template);
-            File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "firmware", "poi-left-glove.ino"), Path.Combine(template, "lucidgloves-firmware.ino"));
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "firmware", "helper-firmware-sincos-mux-ble.ino"), Path.Combine(template, "lucidgloves-firmware.ino"));
             File.WriteAllText(Path.Combine(template, "_main.ino"), "// main");
 
             Assert.EndsWith("Config.h", FirmwarePorter.FindConfigFile(Path.Combine(work, "my-firmware")));
