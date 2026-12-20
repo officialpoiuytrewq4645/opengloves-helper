@@ -82,6 +82,8 @@ public partial class App : System.Windows.Application
         ThemeService.Apply(settings.Theme);
         _window = new MainWindow(_controller);
         ThemeService.ApplyTitleBar(_window);
+        // test hook: --leftmost-monitor puts the window on the leftmost screen (setup follows: it opens centred on it)
+        if (e.Args.Contains("--leftmost-monitor")) MoveToLeftmostMonitor(_window);
         CreateTrayIcon();
         if (!settings.StartHiddenInTray && !forceHidden)
         {
@@ -227,4 +229,21 @@ public partial class App : System.Windows.Application
         _instanceMutex?.Dispose();
         base.OnExit(e);
     }
+
+    private static void MoveToLeftmostMonitor(Window window)
+    {
+        window.WindowStartupLocation = WindowStartupLocation.Manual;
+        window.SourceInitialized += (_, _) =>
+        {
+            // screen coordinates are physical pixels: position through Win32 so mixed DPI screens don't matter
+            var area = System.Windows.Forms.Screen.AllScreens.OrderBy(screen => screen.Bounds.X).First().WorkingArea;
+            var handle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+            SetWindowPos(handle, IntPtr.Zero, area.X + 40, area.Y + 40, 0, 0, NoSize | NoZOrder | NoActivate);
+        };
+    }
+
+    private const uint NoSize = 0x0001, NoZOrder = 0x0004, NoActivate = 0x0010;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr window, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
 }
