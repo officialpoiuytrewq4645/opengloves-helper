@@ -82,6 +82,22 @@ Source: [lucidgloves fork, branch `helper-firmware`](https://github.com/official
   and the driver built from [opengloves-helper-driver](https://github.com/officialpoiuytrewq4645/opengloves-helper-driver)).
 - **Firmware** for Port my firmware lives in `firmware\` (copied from the firmware fork by `tools\sync-firmware.ps1`).
 
+## AI disclosure
+
+Most of the code and docs in this project were written with AI assistance (Claude, by Anthropic), directed and
+reviewed by the maintainer. That covers the app, the installer, these docs, and the changes in the
+[driver fork](https://github.com/officialpoiuytrewq4645/opengloves-helper-driver) and
+[firmware fork](https://github.com/officialpoiuytrewq4645/lucidgloves). Commits made with it carry a
+`Co-Authored-By: Claude` line.
+
+How it was tested:
+- On the maintainer's own sin/cos Hall-sensor glove (USB and Bluetooth LE) in SteamVR.
+- With simulated gloves through SteamVR.
+- With an automated test suite.
+
+Stock P3.1/P4/P5 firmware and Arduino Nano support were only tested against a stand-in that copies the stock
+firmware's behaviour, not on real gloves. Reports from those builds are very welcome.
+
 ## Credits
 
 - [LucidVR](https://github.com/LucidVR): LucidGloves and the OpenGloves driver this builds on (MIT).
