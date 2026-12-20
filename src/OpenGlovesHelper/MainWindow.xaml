@@ -114,8 +114,8 @@
 
                             <WrapPanel>
                                 <TextBlock Text="Finger maths runs:" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                <RadioButton x:Name="ProcessInApp" GroupName="Processing" Content="In this app (raw sensor mode)" Margin="0,0,16,0" VerticalAlignment="Center" Checked="OnProcessingChanged" />
-                                <RadioButton x:Name="ProcessInGlove" GroupName="Processing" Content="In the glove" VerticalAlignment="Center" Checked="OnProcessingChanged" />
+                                <RadioButton x:Name="ProcessInApp" GroupName="Processing" Content="In this app (raw sensor mode)" Margin="0,0,16,0" VerticalAlignment="Center" Checked="OnProcessingChanged" ToolTip="The glove sends raw sensor readings and this app does the finger maths (needs the OpenGloves Helper firmware)" />
+                                <RadioButton x:Name="ProcessInGlove" GroupName="Processing" Content="In the glove" VerticalAlignment="Center" Checked="OnProcessingChanged" ToolTip="The glove sends finished finger values (any LucidGloves firmware)" />
                             </WrapPanel>
                             <TextBlock x:Name="ProcessingStatusText" Style="{StaticResource Hint}" Margin="0,2,0,6" />
 
@@ -128,9 +128,9 @@
                                         <TextBlock Style="{StaticResource StepLabel}" Text="1  Sensor circles" />
                                         <StackPanel>
                                             <WrapPanel>
-                                                <Button Content="Fit sensor circles" Click="OnFitSensorRanges" />
-                                                <Button Content="Clear and relearn" Click="OnResetSensorRange" />
-                                                <CheckBox x:Name="RawLockRange" Content="Locked" Margin="4,0,0,2" />
+                                                <Button Content="Fit sensor circles" Click="OnFitSensorRanges" ToolTip="Fit each finger's sensor circle from the last few thousand readings - open and close every finger fully first" />
+                                                <Button Content="Clear and relearn" Click="OnResetSensorRange" ToolTip="Forget the sensor circles and learn them again from scratch" />
+                                                <CheckBox x:Name="RawLockRange" Content="Locked" Margin="4,0,0,2" ToolTip="Stop the circles changing (set automatically by Fit sensor circles)" />
                                             </WrapPanel>
                                             <TextBlock Style="{StaticResource Hint}" Text="Raw mode. Move every finger fully a few times so each arc is drawn, then fit." />
                                         </StackPanel>
@@ -141,9 +141,9 @@
                                         <TextBlock Style="{StaticResource StepLabel}" Text="2  Finger range" />
                                         <StackPanel>
                                             <WrapPanel>
-                                                <Button x:Name="AutoRangeButton" Content="Start capturing range" Click="OnAutoRange" />
-                                                <Button Content="Set open (hand open now)" Tag="open" Click="OnSetCurlEndpoint" />
-                                                <Button Content="Set closed (fist now)" Tag="closed" Click="OnSetCurlEndpoint" />
+                                                <Button x:Name="AutoRangeButton" Content="Start capturing range" Click="OnAutoRange" ToolTip="Start, then open and close every finger fully, then stop: sets 0% and 100%" />
+                                                <Button Content="Set open (hand open now)" Tag="open" Click="OnSetCurlEndpoint" ToolTip="This pose = 0% for every finger (more open is clipped)" />
+                                                <Button Content="Set closed (fist now)" Tag="closed" Click="OnSetCurlEndpoint" ToolTip="This pose = 100% for every finger (tighter is clipped)" />
                                                 <Button Content="Remove open/closed" Click="OnClearCurlEndpoints" ToolTip="Go back to the full captured range (0% / 100% at its ends)" />
                                                 <TextBlock x:Name="AutoRangeHint" Style="{StaticResource Hint}" VerticalAlignment="Center" MaxWidth="360" />
                                             </WrapPanel>
@@ -155,19 +155,19 @@
                                         <TextBlock Style="{StaticResource StepLabel}" Text="3  Zero" />
                                         <StackPanel>
                                             <WrapPanel>
-                                                <Button Content="Zero turn count" Click="OnResetTurns" />
+                                                <Button Content="Zero turn count" Click="OnResetTurns" ToolTip="Hand open: fingers that turn more than once per close count from here" />
                                             </WrapPanel>
                                             <TextBlock Style="{StaticResource Hint}" Text="Hand open. Only for fingers that turn a full circle (thumb) - the Log says which." />
                                         </StackPanel>
                                     </DockPanel>
 
-                                    <DockPanel Style="{StaticResource StepRow}" Margin="0">
+                                    <DockPanel x:Name="GloveStepPanel" Style="{StaticResource StepRow}" Margin="0">
                                         <TextBlock Style="{StaticResource StepLabel}" Text="4  Put it on the glove" />
                                         <StackPanel>
                                             <WrapPanel>
-                                                <Button x:Name="ApplyToGloveButton" Content="Apply calibration to glove" Click="OnApplyToGlove" />
-                                                <Button Content="Re-zero (hand open)" Tag="ZZero" Click="OnQuickCommand" />
-                                                <Button Content="Remove from glove" Click="OnRemoveFromGlove" />
+                                                <Button x:Name="ApplyToGloveButton" Content="Apply calibration to glove" Click="OnApplyToGlove" ToolTip="Store this calibration on the glove so it sends finished values itself (Bluetooth, no raw mode)" />
+                                                <Button Content="Re-zero (hand open)" Tag="ZZero" Click="OnQuickCommand" ToolTip="Tell the glove the hand is open now (same as tapping its calibrate button)" />
+                                                <Button Content="Remove from glove" Click="OnRemoveFromGlove" ToolTip="Delete this app's calibration from the glove; it goes back to its own" />
                                                 <TextBlock x:Name="ApplyToGloveHint" Style="{StaticResource Hint}" VerticalAlignment="Center" />
                                             </WrapPanel>
                                             <TextBlock Style="{StaticResource Hint}" Text="Saves it on the glove so it sends finished values itself (no raw mode, works over Bluetooth). Thumb assumes an open hand at power-on; tap the glove's calibrate button to re-zero." />
@@ -182,10 +182,10 @@
                                         <TextBlock Style="{StaticResource StepLabel}" Text="Splay" />
                                         <StackPanel>
                                             <WrapPanel>
-                                                <CheckBox x:Name="SplayEnabledCheck" Content="Glove has splay sensors" Margin="0,0,12,2" VerticalAlignment="Center" />
-                                                <Button x:Name="SplayCaptureButton" Content="Start capturing splay range" Click="OnSplayCapture" />
-                                                <Button Content="Set centre (relaxed)" Click="OnSetSplayCenter" />
-                                                <Button Content="Clear centre" Click="OnClearSplayCenter" />
+                                                <CheckBox x:Name="SplayEnabledCheck" Content="Glove has splay sensors" Margin="0,0,12,2" VerticalAlignment="Center" ToolTip="Untick if the glove has no splay (side-to-side) sensors or magnets" />
+                                                <Button x:Name="SplayCaptureButton" Content="Start capturing splay range" Click="OnSplayCapture" ToolTip="Start, spread and squeeze the fingers sideways fully, then stop" />
+                                                <Button Content="Set centre (relaxed)" Click="OnSetSplayCenter" ToolTip="Fingers relaxed now = the middle of the splay range" />
+                                                <Button Content="Clear centre" Click="OnClearSplayCenter" ToolTip="Use the middle of the captured range as the centre" />
                                                 <TextBlock x:Name="SplayHint" Style="{StaticResource Hint}" VerticalAlignment="Center" />
                                             </WrapPanel>
                                             <TextBlock Style="{StaticResource Hint}" Text="Capture: spread and squeeze sideways fully, stop. Then relax and set the centre. Each side of the centre scales separately to -1 … +1." />
@@ -195,14 +195,14 @@
                                 </StackPanel>
                             </Border>
 
-                            <Expander Header="Glove's own calibration (only used without app calibration on the glove)" Margin="0,0,0,6">
+                            <Expander x:Name="GloveCalibrationExpander" Header="Glove's own calibration (only used without app calibration on the glove)" Margin="0,0,0,6">
                                 <StackPanel Margin="0,6,0,0">
                                     <WrapPanel>
-                                        <Button Content="Re-learn limits (~3 s)" Tag="ZCalibrate" Click="OnQuickCommand" />
-                                        <Button Content="Forget limits + re-learn" Tag="ZResetCalibration" Click="OnQuickCommand" />
-                                        <Button Content="Save sensor ranges" Tag="ZSaveInter" Click="OnQuickCommand" />
-                                        <Button Content="Save travel" Tag="ZSaveTravel" Click="OnQuickCommand" />
-                                        <Button Content="Erase saved" Tag="ZClearData" Click="OnQuickCommand" />
+                                        <Button Content="Re-learn limits (~3 s)" Tag="ZCalibrate" Click="OnQuickCommand" ToolTip="The glove learns its own finger limits for about 3 seconds (move every finger fully)" x:Name="GloveRelearnButton" />
+                                        <Button Content="Forget limits + re-learn" Tag="ZResetCalibration" Click="OnQuickCommand" ToolTip="The glove forgets its saved limits and learns them again" x:Name="GloveForgetButton" />
+                                        <Button Content="Save sensor ranges" Tag="ZSaveInter" Click="OnQuickCommand" ToolTip="The glove saves its sensor ranges (stock firmware: SaveInter)" />
+                                        <Button Content="Save travel" Tag="ZSaveTravel" Click="OnQuickCommand" ToolTip="The glove saves its finger travel (stock firmware: SaveTravel)" />
+                                        <Button Content="Erase saved" Tag="ZClearData" Click="OnQuickCommand" ToolTip="The glove erases its saved calibration (stock firmware: ClearData)" />
                                     </WrapPanel>
                                     <TextBlock Style="{StaticResource Hint}" Text="Calibrate button on the glove: tap = mark hand open; hold = forget limits and re-learn for ~3 s." />
                                 </StackPanel>
@@ -211,11 +211,11 @@
                             <Expander Header="Advanced" Margin="0,0,0,6">
                                 <StackPanel Margin="0,6,0,0">
                                     <WrapPanel>
-                                        <CheckBox x:Name="RawDeriveGestures" Content="Work out trigger/grab/pinch from curl" />
+                                        <CheckBox x:Name="RawDeriveGestures" Content="Work out trigger/grab/pinch from curl" ToolTip="Raw packets have no trigger/grab/pinch buttons: work them out from finger curl like the firmware does" />
                                         <TextBlock Text="Sensor median" VerticalAlignment="Center" Margin="0,0,4,0" />
                                         <TextBox x:Name="RawMedianBox" Width="40" />
                                     </WrapPanel>
-                                    <CheckBox x:Name="CalibrateButtonDoesPoseCheck" Content="Glove's calibrate button also does the VR hand-position calibration (Pose tab)" />
+                                    <CheckBox x:Name="CalibrateButtonDoesPoseCheck" Content="Glove's calibrate button also does the VR hand-position calibration (Pose tab)" ToolTip="Holding the glove's calibrate button also lines up the hand in VR" />
                                     <TextBlock x:Name="RawStatusText" FontFamily="Consolas" FontSize="12" Margin="0,6,0,0" />
                                 </StackPanel>
                             </Expander>
@@ -227,10 +227,10 @@
                         <StackPanel DockPanel.Dock="Top">
                             <WrapPanel x:Name="GraphChannels" />
                             <WrapPanel Margin="0,4,0,4">
-                                <RadioButton x:Name="GraphRaw" Content="Raw" GroupName="GraphMode" Margin="0,0,12,0" />
-                                <RadioButton x:Name="GraphProcessed" Content="Processed" GroupName="GraphMode" Margin="0,0,12,0" IsChecked="True" />
-                                <RadioButton x:Name="GraphBoth" Content="Both" GroupName="GraphMode" Margin="0,0,24,0" />
-                                <CheckBox x:Name="GraphPaused" Content="Pause" />
+                                <RadioButton x:Name="GraphRaw" Content="Raw" GroupName="GraphMode" Margin="0,0,12,0" ToolTip="Values as they arrive from the glove" />
+                                <RadioButton x:Name="GraphProcessed" Content="Processed" GroupName="GraphMode" Margin="0,0,12,0" IsChecked="True" ToolTip="Values after calibration and filters (what SteamVR gets)" />
+                                <RadioButton x:Name="GraphBoth" Content="Both" GroupName="GraphMode" Margin="0,0,24,0" ToolTip="Raw and processed together" />
+                                <CheckBox x:Name="GraphPaused" Content="Pause" ToolTip="Freeze the graph" />
                             </WrapPanel>
                         </StackPanel>
                         <scottplot:WpfPlot x:Name="Plot" />
@@ -244,13 +244,13 @@
                             <Grid x:Name="ChannelGrid" />
                             <TextBlock Text="Buttons &amp; gestures" Style="{StaticResource SectionTitle}" Margin="0,16,0,6" />
                             <WrapPanel>
-                                <CheckBox x:Name="UseFirmwareButtons" Content="Use buttons from firmware" />
-                                <CheckBox x:Name="AnalogGrip" Content="Analog grip (middle/ring/pinky curl)" />
+                                <CheckBox x:Name="UseFirmwareButtons" Content="Use buttons from firmware" ToolTip="Pass the glove's own button presses to SteamVR" />
+                                <CheckBox x:Name="AnalogGrip" Content="Analog grip (middle/ring/pinky curl)" ToolTip="Grip strength from how closed the middle, ring and pinky are" />
                             </WrapPanel>
                             <WrapPanel>
-                                <CheckBox x:Name="DeriveGrab" Content="Grab from curl ≥" />
+                                <CheckBox x:Name="DeriveGrab" Content="Grab from curl ≥" ToolTip="Press Grab when the average curl passes this value" />
                                 <TextBox x:Name="GrabThreshold" Width="50" />
-                                <CheckBox x:Name="DerivePinch" Content="Pinch from thumb+index ≥" Margin="12,3,12,3" />
+                                <CheckBox x:Name="DerivePinch" Content="Pinch from thumb+index ≥" Margin="12,3,12,3" ToolTip="Press Pinch when thumb and index are both closed past this value" />
                                 <TextBox x:Name="PinchThreshold" Width="50" />
                             </WrapPanel>
                             <TextBlock Text="Custom button mapping (non-standard inputs)" Style="{StaticResource SectionTitle}" Margin="0,16,0,6" />
@@ -274,24 +274,24 @@
                             <TextBlock Text="Tracker the glove follows" Style="{StaticResource SectionTitle}" />
                             <WrapPanel>
                                 <ComboBox x:Name="TrackerCombo" MinWidth="320" />
-                                <Button Content="Refresh" Click="OnRefreshTrackers" />
-                                <Button Content="Use selected" Click="OnApplyTracker" />
+                                <Button Content="Refresh" Click="OnRefreshTrackers" ToolTip="List SteamVR's controllers and trackers again" />
+                                <Button Content="Use selected" Click="OnApplyTracker" ToolTip="The glove follows this device (remembered across SteamVR restarts)" />
                             </WrapPanel>
                             <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Automatic = the controller/tracker with this hand's role, found by the OpenGloves overlay (original behaviour). A chosen one is remembered and pinned again after SteamVR restarts." />
-                            <CheckBox x:Name="HideHandControllersCheck" Content="Gloves are the hands: hide the tracking controllers from games" />
+                            <CheckBox x:Name="HideHandControllersCheck" Content="Gloves are the hands: hide the tracking controllers from games" ToolTip="Stops the real controller taking the hand (and your fingers) in games; it still tracks the glove" />
                             <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10" Text="Stops the real controller taking the hand (and your finger tracking) in games. It still tracks the glove. Needs a chosen tracker above, not Automatic. Its buttons stop reaching games while hidden." />
                             <TextBlock Text="Pose calibration" Style="{StaticResource SectionTitle}" />
                             <WrapPanel>
-                                <Button Content="Start" Click="OnCalibrationStart" />
-                                <Button Content="Finish &amp; save" Click="OnCalibrationComplete" />
-                                <Button Content="Cancel" Click="OnCalibrationCancel" />
+                                <Button Content="Start" Click="OnCalibrationStart" ToolTip="Freeze the virtual hand where it is" />
+                                <Button Content="Finish &amp; save" Click="OnCalibrationComplete" ToolTip="Save the offset between the tracker and your hand" />
+                                <Button Content="Cancel" Click="OnCalibrationCancel" ToolTip="Keep the old offset" />
                             </WrapPanel>
                             <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10" Text="Start freezes the virtual hand. Move your real hand until it lines up with it, then Finish. The glove's calibrate button does the same (hold, release)." />
                             <TextBlock Text="Pose offsets (applied live)" Style="{StaticResource SectionTitle}" />
                             <Grid x:Name="OffsetGrid" Margin="0,0,0,6" />
                             <WrapPanel>
-                                <Button Content="Load from SteamVR" Click="OnLoadOffsets" />
-                                <Button Content="Apply" Click="OnApplyOffsets" />
+                                <Button Content="Load from SteamVR" Click="OnLoadOffsets" ToolTip="Read the current pose offsets" />
+                                <Button Content="Apply" Click="OnApplyOffsets" ToolTip="Send the offsets above to SteamVR (applied live)" />
                             </WrapPanel>
                         </StackPanel>
                     </ScrollViewer>
@@ -301,21 +301,21 @@
                         <StackPanel DockPanel.Dock="Top">
                             <TextBlock x:Name="RawStatsText" FontFamily="Consolas" FontSize="12" Margin="0,0,0,6" />
                             <WrapPanel>
-                                <Button x:Name="RecordButton" Content="Record" Click="OnRecord" />
-                                <Button Content="Replay a recording…" Click="OnReplay" />
-                                <CheckBox x:Name="RawPaused" Content="Pause view" />
+                                <Button x:Name="RecordButton" Content="Record" Click="OnRecord" ToolTip="Record everything the glove sends to a file (for bug reports and replay)" />
+                                <Button Content="Replay a recording…" Click="OnReplay" ToolTip="Play a recording back as if it were the glove" />
+                                <CheckBox x:Name="RawPaused" Content="Pause view" ToolTip="Freeze the text below" />
                             </WrapPanel>
                             <TextBlock Text="Firmware commands" Style="{StaticResource SectionTitle}" Margin="0,8,0,4" />
                             <WrapPanel>
                                 <TextBox x:Name="CommandBox" Width="220" KeyDown="OnCommandKeyDown" />
-                                <Button Content="Send" Click="OnSendCommand" />
-                                <Button Content="Info" Tag="ZInfo" Click="OnQuickCommand" />
-                                <Button Content="Glove: re-learn limits" Tag="ZCalibrate" Click="OnQuickCommand" />
-                                <Button Content="Glove: forget + re-learn" Tag="ZResetCalibration" Click="OnQuickCommand" />
-                                <Button Content="Help" Tag="ZHelp" Click="OnQuickCommand" />
-                                <Button Content="Clear saved calibration" Tag="ZClearData" Click="OnQuickCommand" />
-                                <Button Content="Save intermediate" Tag="ZSaveInter" Click="OnQuickCommand" />
-                                <Button Content="Save travel" Tag="ZSaveTravel" Click="OnQuickCommand" />
+                                <Button Content="Send" Click="OnSendCommand" ToolTip="Send the command line above to the glove" />
+                                <Button Content="Info" Tag="ZInfo" Click="OnQuickCommand" ToolTip="Ask the glove what it is (OpenGloves Helper firmware answers)" />
+                                <Button Content="Glove: re-learn limits" Tag="ZCalibrate" Click="OnQuickCommand" ToolTip="The glove learns its own finger limits for about 3 seconds" x:Name="RawRelearnButton" />
+                                <Button Content="Glove: forget + re-learn" Tag="ZResetCalibration" Click="OnQuickCommand" ToolTip="The glove forgets its saved limits and learns them again" x:Name="RawForgetButton" />
+                                <Button Content="Help" Tag="ZHelp" Click="OnQuickCommand" ToolTip="List the glove's commands (OpenGloves Helper firmware)" x:Name="RawHelpButton" />
+                                <Button Content="Clear saved calibration" Tag="ZClearData" Click="OnQuickCommand" ToolTip="The glove erases its saved calibration (ClearData)" />
+                                <Button Content="Save intermediate" Tag="ZSaveInter" Click="OnQuickCommand" ToolTip="The glove saves its sensor ranges (SaveInter)" />
+                                <Button Content="Save travel" Tag="ZSaveTravel" Click="OnQuickCommand" ToolTip="The glove saves its finger travel (SaveTravel)" />
                             </WrapPanel>
                             <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Commands need firmware 4.1-katzmod (older firmware only read input when built with force feedback). Replies show above." />
                         </StackPanel>
@@ -344,7 +344,7 @@
                                     <RowDefinition />
                                 </Grid.RowDefinitions>
                                 <TextBlock Grid.Row="0" Text="Enabled" VerticalAlignment="Center" />
-                                <CheckBox Grid.Row="0" Grid.Column="1" x:Name="HandEnabled" />
+                                <CheckBox Grid.Row="0" Grid.Column="1" x:Name="HandEnabled" ToolTip="Untick if you only use the other glove" />
                                 <TextBlock Grid.Row="1" Text="Connection" VerticalAlignment="Center" />
                                 <ComboBox Grid.Row="1" Grid.Column="1" x:Name="ConnectionTypeCombo" HorizontalAlignment="Left" MinWidth="220" />
                                 <TextBlock Grid.Row="2" Text="Serial port" VerticalAlignment="Center" />
@@ -352,16 +352,16 @@
                                     <ComboBox x:Name="PortCombo" IsEditable="True" MinWidth="120" />
                                     <TextBlock Text="baud" VerticalAlignment="Center" Margin="4,0,4,0" />
                                     <TextBox x:Name="BaudBox" Width="80" />
-                                    <CheckBox x:Name="DtrCheck" Content="DTR" />
-                                    <CheckBox x:Name="RtsCheck" Content="RTS" />
-                                    <Button Content="Refresh" Click="OnRefreshPorts" />
+                                    <CheckBox x:Name="DtrCheck" Content="DTR" ToolTip="Leave off for ESP32 boards: it can reset them or put them in download mode" />
+                                    <CheckBox x:Name="RtsCheck" Content="RTS" ToolTip="Leave off for ESP32 boards: it can reset them or put them in download mode" />
+                                    <Button Content="Refresh" Click="OnRefreshPorts" ToolTip="List the COM ports again" />
                                 </WrapPanel>
                                 <TextBlock Grid.Row="3" Text="BLE device name" VerticalAlignment="Center" />
                                 <TextBox Grid.Row="3" Grid.Column="1" x:Name="BleNameBox" Width="220" HorizontalAlignment="Left" />
                                 <TextBlock Grid.Row="4" Text="Bluetooth (classic) name" VerticalAlignment="Center" />
                                 <WrapPanel Grid.Row="4" Grid.Column="1">
                                     <ComboBox x:Name="BluetoothNameCombo" IsEditable="True" MinWidth="220" />
-                                    <Button Content="Paired devices" Click="OnRefreshPaired" />
+                                    <Button Content="Paired devices" Click="OnRefreshPaired" ToolTip="List the Bluetooth devices paired with this PC" />
                                 </WrapPanel>
                                 <TextBlock Grid.Row="5" Text="Max analog value" VerticalAlignment="Center" />
                                 <TextBox Grid.Row="5" Grid.Column="1" x:Name="MaxAnalogBox" Width="80" HorizontalAlignment="Left" />
@@ -372,12 +372,12 @@
                                 </WrapPanel>
                                 <TextBlock Grid.Row="7" Text="Output to glove" VerticalAlignment="Center" />
                                 <WrapPanel Grid.Row="7" Grid.Column="1">
-                                    <CheckBox x:Name="ForceFeedbackCheck" Content="Force feedback" />
-                                    <CheckBox x:Name="HapticsCheck" Content="Haptics" />
-                                    <CheckBox x:Name="KeepAliveCheck" Content="Newline after each packet" />
+                                    <CheckBox x:Name="ForceFeedbackCheck" Content="Force feedback" ToolTip="Send games' force feedback to the glove's servos" />
+                                    <CheckBox x:Name="HapticsCheck" Content="Haptics" ToolTip="Send vibration to the glove (OpenGloves Helper firmware with a haptic motor)" />
+                                    <CheckBox x:Name="KeepAliveCheck" Content="Newline after each packet" ToolTip="Stock firmware with force feedback waits up to 1 s for a line after every packet - keep this on" />
                                 </WrapPanel>
                                 <WrapPanel Grid.Row="9" Grid.Column="1" Margin="0,8,0,0">
-                                    <Button Content="Apply connection" Click="OnApplyConnection" />
+                                    <Button Content="Apply connection" Click="OnApplyConnection" ToolTip="Reconnect this glove with the settings above" />
                                     <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Text="Reconnects this hand only. SteamVR keeps running." />
                                 </WrapPanel>
                             </Grid>
@@ -387,15 +387,15 @@
                                 <TextBlock Text="Theme" VerticalAlignment="Center" Margin="0,0,8,0" />
                                 <ComboBox x:Name="ThemeCombo" MinWidth="120" ToolTip="Dark or light look" />
                             </WrapPanel>
-                            <CheckBox x:Name="LaunchWithSteamVrCheck" Content="Launch with SteamVR" />
-                            <CheckBox x:Name="StartHiddenCheck" Content="Start hidden in the tray (otherwise the window opens)" />
-                            <CheckBox x:Name="ExitWithSteamVrCheck" Content="Exit when SteamVR closes (only when SteamVR launched the helper)" />
-                            <CheckBox x:Name="LegacyPipesCheck" Content="Host the original driver's pipes (input + force feedback) for other apps — restart helper to apply" />
-                            <CheckBox x:Name="OverlayCheck" Content="Status panel in the SteamVR dashboard" />
+                            <CheckBox x:Name="LaunchWithSteamVrCheck" Content="Launch with SteamVR" ToolTip="SteamVR starts this app (hidden in the tray) when it starts" />
+                            <CheckBox x:Name="StartHiddenCheck" Content="Start hidden in the tray (otherwise the window opens)" ToolTip="Open in the tray instead of showing the window" />
+                            <CheckBox x:Name="ExitWithSteamVrCheck" Content="Exit when SteamVR closes (only when SteamVR launched the helper)" ToolTip="Close this app when SteamVR closes" />
+                            <CheckBox x:Name="LegacyPipesCheck" Content="Host the original driver's pipes (input + force feedback) for other apps — restart helper to apply" ToolTip="For apps written for the original driver's named pipes" />
+                            <CheckBox x:Name="OverlayCheck" Content="Status panel in the SteamVR dashboard" ToolTip="A status panel for both gloves in the SteamVR dashboard" />
                             <TextBlock Text="Diagnostics" Style="{StaticResource SectionTitle}" Margin="0,18,0,6" />
                             <WrapPanel>
-                                <Button Content="Export diagnostics bundle" Click="OnExportDiagnostics" />
-                                <Button Content="Open settings folder" Click="OnOpenSettingsFolder" />
+                                <Button Content="Export diagnostics bundle" Click="OnExportDiagnostics" ToolTip="Zip the log, settings and recent glove data for a bug report" />
+                                <Button Content="Open settings folder" Click="OnOpenSettingsFolder" ToolTip="Show where settings and the log are kept" />
                             </WrapPanel>
                         </StackPanel>
                     </ScrollViewer>

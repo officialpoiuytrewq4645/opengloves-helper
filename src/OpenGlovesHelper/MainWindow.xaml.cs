@@ -285,53 +285,44 @@ public partial class MainWindow : Window
         grid.RowDefinitions.Clear();
         grid.ColumnDefinitions.Clear();
         string[] headers = new string[10] { "Channel", "Min", "Max", "Invert", "Filter", "Smooth 0-1", "1€ cutoff", "1€ beta", "Median N", "Deadzone" };
-        string[] array = headers;
-        for (int i = 0; i < array.Length; i++)
-        {
-            _ = array[i];
-            grid.ColumnDefinitions.Add(new ColumnDefinition
-            {
-                Width = GridLength.Auto
-            });
-        }
+        foreach (string _ in headers)
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition());
-        for (int column2 = 0; column2 < headers.Length; column2++)
+        for (int column = 0; column < headers.Length; column++)
         {
             Place(new TextBlock
             {
-                Text = headers[column2],
+                Text = headers[column],
                 FontWeight = FontWeights.SemiBold,
                 Margin = new Thickness(0.0, 0.0, 8.0, 4.0)
-            }, 0, column2);
+            }, 0, column);
         }
         for (int index = 0; index < rows.Count; index++)
         {
-            (string, ChannelSettings) tuple = rows[index];
-            string name = tuple.Item1;
-            ChannelSettings channel = tuple.Item2;
-            int row2 = index + 1;
+            var (name, channel) = rows[index];
+            int gridRow = index + 1;
             grid.RowDefinitions.Add(new RowDefinition());
             Place(new TextBlock
             {
                 Text = name,
                 VerticalAlignment = System.Windows.VerticalAlignment.Center,
                 Margin = new Thickness(0.0, 0.0, 10.0, 0.0)
-            }, row2, 0);
-            Place(NumberBox(channel, "Min"), row2, 1);
-            Place(NumberBox(channel, "Max"), row2, 2);
+            }, gridRow, 0);
+            Place(NumberBox(channel, "Min"), gridRow, 1);
+            Place(NumberBox(channel, "Max"), gridRow, 2);
             CheckBox checkBox = new CheckBox();
             checkBox.SetBinding(ToggleButton.IsCheckedProperty, Bind(channel, "Invert"));
-            Place(checkBox, row2, 3);
+            Place(checkBox, gridRow, 3);
             ComboBox comboBox = new ComboBox();
             comboBox.ItemsSource = Enum.GetValues<FilterType>();
             comboBox.MinWidth = 100.0;
             comboBox.SetBinding(Selector.SelectedItemProperty, Bind(channel, "Filter"));
-            Place(comboBox, row2, 4);
-            Place(NumberBox(channel, "SmoothingStrength"), row2, 5);
-            Place(NumberBox(channel, "OneEuroMinCutoff"), row2, 6);
-            Place(NumberBox(channel, "OneEuroBeta"), row2, 7);
-            Place(NumberBox(channel, "MedianWindow"), row2, 8);
-            Place(NumberBox(channel, "Deadzone"), row2, 9);
+            Place(comboBox, gridRow, 4);
+            Place(NumberBox(channel, "SmoothingStrength"), gridRow, 5);
+            Place(NumberBox(channel, "OneEuroMinCutoff"), gridRow, 6);
+            Place(NumberBox(channel, "OneEuroBeta"), gridRow, 7);
+            Place(NumberBox(channel, "MedianWindow"), gridRow, 8);
+            Place(NumberBox(channel, "Deadzone"), gridRow, 9);
         }
         void Place(UIElement element, int row, int column)
         {
@@ -363,41 +354,11 @@ public partial class MainWindow : Window
         {
             for (int finger = 0; finger < 5; finger++)
             {
-                RawSensorMixer.FingerDiagnostics diagnostics = _session.Mixer.Diagnostics[finger];
-                string obj = (diagnostics.Linear ? "linear" : diagnostics.Turns.ToString(CultureInfo.InvariantCulture));
-                object obj2;
-                IFormatProvider invariantCulture;
-                if (!(Math.Abs(raw.Phase[finger]) > 0.0))
-                {
-                    obj2 = "";
-                }
-                else
-                {
-                    invariantCulture = CultureInfo.InvariantCulture;
-                    IFormatProvider provider = invariantCulture;
-                    DefaultInterpolatedStringHandler handler = new DefaultInterpolatedStringHandler(8, 1, invariantCulture);
-                    handler.AppendLiteral(", tilt ");
-                    handler.AppendFormatted(raw.Phase[finger] * 180.0 / Math.PI, "F0");
-                    handler.AppendLiteral("°");
-                    obj2 = string.Create(provider, ref handler);
-                }
-                string method = "turns " + obj + (string?)obj2;
-                StringBuilder stringBuilder = builder;
-                invariantCulture = CultureInfo.InvariantCulture;
-                IFormatProvider provider2 = invariantCulture;
-                StringBuilder.AppendInterpolatedStringHandler handler2 = new StringBuilder.AppendInterpolatedStringHandler(17, 6, stringBuilder, invariantCulture);
-                handler2.AppendFormatted<string>(GloveFrame.FingerNames[finger], -7);
-                handler2.AppendLiteral(" sin ");
-                handler2.AppendFormatted(diagnostics.Sin, 4);
-                handler2.AppendLiteral(" [");
-                handler2.AppendFormatted<string>(Range(raw.SinMin[finger], raw.SinMax[finger]), -9);
-                handler2.AppendLiteral("] cos ");
-                handler2.AppendFormatted(diagnostics.Cos, 4);
-                handler2.AppendLiteral(" [");
-                handler2.AppendFormatted<string>(Range(raw.CosMin[finger], raw.CosMax[finger]), -9);
-                handler2.AppendLiteral("] ");
-                handler2.AppendFormatted(method);
-                stringBuilder.AppendLine(provider2, ref handler2);
+                var diagnostics = _session.Mixer.Diagnostics[finger];
+                string turns = diagnostics.Linear ? "linear" : diagnostics.Turns.ToString(CultureInfo.InvariantCulture);
+                string tilt = Math.Abs(raw.Phase[finger]) > 0 ? string.Create(CultureInfo.InvariantCulture, $", tilt {raw.Phase[finger] * 180 / Math.PI:F0}°") : "";
+                builder.AppendLine(CultureInfo.InvariantCulture,
+                    $"{GloveFrame.FingerNames[finger],-7} sin {diagnostics.Sin,4} [{Range(raw.SinMin[finger], raw.SinMax[finger]),-9}] cos {diagnostics.Cos,4} [{Range(raw.CosMin[finger], raw.CosMax[finger]),-9}] turns {turns}{tilt}");
             }
         }
         RawStatusText.Text = builder.ToString().TrimEnd();
@@ -437,6 +398,11 @@ public partial class MainWindow : Window
         AppStepsPanel.Opacity = rawActive ? 1.0 : 0.5;
         ZeroStepPanel.IsEnabled = rawActive;
         ZeroStepPanel.Opacity = rawActive ? 1.0 : 0.5;
+
+        // standard LucidGloves firmware can't do raw mode, circles or on-glove calibration: hide those controls
+        var helperOnly = _session.Firmware == GloveFirmware.Standard ? Visibility.Collapsed : Visibility.Visible;
+        foreach (var element in new FrameworkElement[] { (FrameworkElement)ProcessInApp.Parent, AppStepsPanel, ZeroStepPanel, GloveStepPanel, GloveRelearnButton, GloveForgetButton, RawRelearnButton, RawForgetButton, RawHelpButton })
+            element.Visibility = helperOnly;
 
         FillCircleView(CalibrationVisual, latestRaw, processed);
     }
@@ -489,14 +455,14 @@ public partial class MainWindow : Window
         for (int finger = 0; finger < 5; finger++)
         {
             ChannelSettings channel = _session.Settings.Splay[finger];
-            SplayView.FingerState obj = SplayVisual.Fingers[finger];
+            SplayView.FingerState state = SplayVisual.Fingers[finger];
             bool hasSplay = raw?.HasSplay ?? false;
-            obj.RawValue = (hasSplay ? new float?(raw.Splay[finger]) : null);
-            obj.Output = (hasSplay ? ((processed != null) ? new float?(processed.Splay[finger]) : null) : null);
-            obj.Min = channel.Min;
-            obj.Max = channel.Max;
-            obj.Center = channel.Center;
-            obj.Capturing = _session.SplayCaptureProgress(finger);
+            state.RawValue = hasSplay ? raw!.Splay[finger] : null;
+            state.Output = hasSplay ? processed?.Splay[finger] : null;
+            state.Min = channel.Min;
+            state.Max = channel.Max;
+            state.Center = channel.Center;
+            state.Capturing = _session.SplayCaptureProgress(finger);
         }
         if (raw != null && !raw.HasSplay)
         {
@@ -634,6 +600,74 @@ public partial class MainWindow : Window
         SetupButton.Content = !setup.Finished && setup.LastStep > 0 ? "Continue setup" : "Setup";
     }
 
+    // ---------------------------------------------------------------- problems banner
+
+    private DateTime _lastProblemCheck = DateTime.MinValue;
+    private DateTime _steamVrConnectedSince = DateTime.MaxValue;
+    private string _problemsShown = "";
+    private bool? _steamOpenGlovesEnabled;
+    private readonly string? _steamOpenGlovesFolder = Core.SteamVr.SteamLocator.FindSteamOpenGloves();
+
+    private sealed record Problem(bool Serious, string Text, string FixLabel, Action Fix);
+
+    /// <summary>Things that stop the gloves working in VR, each with a one-click fix, shown above the tabs.</summary>
+    private void RefreshProblems()
+    {
+        if (DateTime.UtcNow - _lastProblemCheck < TimeSpan.FromSeconds(1)) return;
+        _lastProblemCheck = DateTime.UtcNow;
+
+        var steamVr = _controller.SteamVr;
+        if (!steamVr.IsConnected) _steamVrConnectedSince = DateTime.MaxValue;
+        else if (_steamVrConnectedSince == DateTime.MaxValue) _steamVrConnectedSince = DateTime.UtcNow;
+
+        // reading a SteamVR setting waits on the SteamVR thread: do it in the background, show the last answer
+        if (_steamOpenGlovesFolder != null && steamVr.IsConnected)
+            Task.Run(() => _steamOpenGlovesEnabled = steamVr.GetBool(Core.SteamVr.SteamVrService.SteamOpenGlovesSection, "enable"));
+
+        var problems = new List<Problem>();
+        if (_steamOpenGlovesFolder != null && steamVr.IsConnected && _steamOpenGlovesEnabled == true)
+            problems.Add(new(false, "Steam's original OpenGloves driver is on - it adds both hands at SteamVR start and fights with this one.", "Turn it off", () => Task.Run(() =>
+            {
+                bool done = steamVr.SetBool(Core.SteamVr.SteamVrService.SteamOpenGlovesSection, "enable", false);
+                _steamOpenGlovesEnabled = done ? false : _steamOpenGlovesEnabled;
+                Log.Info(done ? "Steam's OpenGloves driver turned off - restart SteamVR to finish" : "Couldn't turn Steam's OpenGloves driver off");
+            })));
+
+        bool driverLoaded = _controller.Left.DriverLink.State == Core.Driver.DriverLinkState.Connected || _controller.Right.DriverLink.State == Core.Driver.DriverLinkState.Connected;
+        if (steamVr.IsConnected && !driverLoaded && DateTime.UtcNow - _steamVrConnectedSince > TimeSpan.FromSeconds(8))
+            problems.Add(new(true, "SteamVR is running but the OpenGloves Helper driver isn't loaded, so the gloves won't appear in VR.", "Check", () => SetupWindow.Open(_controller, this, SetupWindow.SystemStep)));
+
+        foreach (var session in new[] { _controller.Left, _controller.Right }.Where(candidate => candidate.Settings.Enabled && candidate.Status == GloveStatus.Error))
+            problems.Add(new(false, $"{session.Hand.ToDisplayName()} glove: {session.Connection?.LastError ?? "connection problem"}", "Setup", () => SetupWindow.Open(_controller, this, SetupWindow.ConnectStep)));
+
+        string key = string.Join("|", problems.Select(problem => problem.Text));
+        if (key == _problemsShown) return;
+        _problemsShown = key;
+        ProblemsPanel.Children.Clear();
+        foreach (var problem in problems)
+        {
+            var row = new DockPanel();
+            var button = new Button { Content = problem.FixLabel, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = System.Windows.VerticalAlignment.Center };
+            button.Click += (_, _) =>
+            {
+                problem.Fix();
+                _problemsShown = "";
+                _lastProblemCheck = DateTime.MinValue;
+            };
+            DockPanel.SetDock(button, Dock.Right);
+            row.Children.Add(button);
+            row.Children.Add(new TextBlock { Text = problem.Text, TextWrapping = TextWrapping.Wrap, VerticalAlignment = System.Windows.VerticalAlignment.Center });
+            ProblemsPanel.Children.Add(new Border
+            {
+                Child = row,
+                Background = problem.Serious ? Controls.Palette.PillBad : Controls.Palette.PillWarn,
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(10, 6, 6, 6),
+                Margin = new Thickness(0, 0, 0, 6),
+            });
+        }
+    }
+
     private void OnSnoozeFirmwareTip(object sender, RoutedEventArgs e)
     {
         _controller.Settings.FirmwareTipSnoozedUntil = DateTime.UtcNow.AddDays(7);
@@ -660,6 +694,7 @@ public partial class MainWindow : Window
         HandView.Hand = _session.Hand;
         HandView.IsLive = _session.GloveLive;
         HandView.InvalidateVisual();
+        RefreshProblems();
         if (Tabs.SelectedItem == HomeTab)
         {
             RefreshHome(latest?.Item1, latest?.Item2);
@@ -697,52 +732,12 @@ public partial class MainWindow : Window
         }
         else
         {
-            StringBuilder builder = new StringBuilder();
-            StringBuilder stringBuilder;
-            IFormatProvider invariantCulture;
-            StringBuilder.AppendInterpolatedStringHandler handler;
+            var builder = new StringBuilder();
             for (int finger = 0; finger < 5; finger++)
-            {
-                stringBuilder = builder;
-                StringBuilder stringBuilder2 = stringBuilder;
-                invariantCulture = CultureInfo.InvariantCulture;
-                IFormatProvider provider = invariantCulture;
-                handler = new StringBuilder.AppendInterpolatedStringHandler(14, 3, stringBuilder, invariantCulture);
-                handler.AppendFormatted<string>(GloveFrame.FingerNames[finger], -7);
-                handler.AppendLiteral(" curl ");
-                handler.AppendFormatted(frame.Curl[finger], 5, "F2");
-                handler.AppendLiteral("  splay ");
-                handler.AppendFormatted(frame.Splay[finger], 5, "F2");
-                stringBuilder2.AppendLine(provider, ref handler);
-            }
-            stringBuilder = builder;
-            StringBuilder stringBuilder3 = stringBuilder;
-            invariantCulture = CultureInfo.InvariantCulture;
-            IFormatProvider provider2 = invariantCulture;
-            handler = new StringBuilder.AppendInterpolatedStringHandler(12, 2, stringBuilder, invariantCulture);
-            handler.AppendLiteral("Joystick  ");
-            handler.AppendFormatted(frame.JoystickX, 5, "F2");
-            handler.AppendLiteral(", ");
-            handler.AppendFormatted(frame.JoystickY, 5, "F2");
-            stringBuilder3.AppendLine(provider2, ref handler);
-            stringBuilder = builder;
-            StringBuilder stringBuilder4 = stringBuilder;
-            invariantCulture = CultureInfo.InvariantCulture;
-            IFormatProvider provider3 = invariantCulture;
-            handler = new StringBuilder.AppendInterpolatedStringHandler(18, 2, stringBuilder, invariantCulture);
-            handler.AppendLiteral("Trigger   ");
-            handler.AppendFormatted(frame.Trigger, 5, "F2");
-            handler.AppendLiteral("   Grip ");
-            handler.AppendFormatted(frame.Grip, "F2");
-            stringBuilder4.AppendLine(provider3, ref handler);
-            stringBuilder = builder;
-            StringBuilder stringBuilder5 = stringBuilder;
-            invariantCulture = CultureInfo.InvariantCulture;
-            IFormatProvider provider4 = invariantCulture;
-            handler = new StringBuilder.AppendInterpolatedStringHandler(10, 1, stringBuilder, invariantCulture);
-            handler.AppendLiteral("Buttons   ");
-            handler.AppendFormatted((frame.Buttons == GloveButtons.None) ? "-" : frame.Buttons.ToString());
-            stringBuilder5.Append(provider4, ref handler);
+                builder.AppendLine(CultureInfo.InvariantCulture, $"{GloveFrame.FingerNames[finger],-7} curl {frame.Curl[finger],5:F2}  splay {frame.Splay[finger],5:F2}");
+            builder.AppendLine(CultureInfo.InvariantCulture, $"Joystick  {frame.JoystickX,5:F2}, {frame.JoystickY,5:F2}");
+            builder.AppendLine(CultureInfo.InvariantCulture, $"Trigger   {frame.Trigger,5:F2}   Grip {frame.Grip:F2}");
+            builder.Append($"Buttons   {(frame.Buttons == GloveButtons.None ? "-" : frame.Buttons.ToString())}");
             ValuesText.Text = builder.ToString();
         }
         LinkMetrics metrics = _session.Metrics;
@@ -962,9 +957,9 @@ public partial class MainWindow : Window
         HandSession session = _session;
         await Task.Run(delegate
         {
-            foreach (var (key, value2) in updates)
+            foreach (var (key, settingValue) in updates)
             {
-                _controller.SteamVr.SetPoseSetting(key, value2);
+                _controller.SteamVr.SetPoseSetting(key, settingValue);
             }
         });
         session.DriverLink.RequestSettingsReload();
@@ -990,12 +985,8 @@ public partial class MainWindow : Window
     private void RefreshTrackerList()
     {
         List<object> items = new List<object> { "Automatic (overlay discovery)" };
-        items.AddRange(_controller.SteamVr.Devices.Where(delegate(TrackedDeviceInfo device)
-        {
-            string serial = device.Serial;
-            bool flag = ((serial == "LHR-E217CD00" || serial == "LHR-E217CD01") ? true : false);
-            return !flag;
-        }));
+        // not the gloves themselves
+        items.AddRange(_controller.SteamVr.Devices.Where(device => device.Serial is not ("LHR-E217CD00" or "LHR-E217CD01")));
         TrackerCombo.ItemsSource = items;
         TrackerCombo.SelectedIndex = 0;
     }
@@ -1132,15 +1123,9 @@ public partial class MainWindow : Window
             renderTargetBitmap.Render(visual);
             byte[] pixels = new byte[1280000];
             renderTargetBitmap.CopyPixels(pixels, 3200, 0);
-            for (int i = 0; i < pixels.Length; i += 4)
-            {
-                ref byte reference = ref pixels[i];
-                ref byte reference2 = ref pixels[i + 2];
-                byte b = pixels[i + 2];
-                byte b2 = pixels[i];
-                reference = b;
-                reference2 = b2;
-            }
+            // WPF renders BGRA, SteamVR overlays want RGBA: swap red and blue
+            for (int index = 0; index < pixels.Length; index += 4)
+                (pixels[index], pixels[index + 2]) = (pixels[index + 2], pixels[index]);
             steamVr.UpdateOverlay(pixels, 800, 400);
         }
     }

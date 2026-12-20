@@ -109,15 +109,15 @@ public partial class App : System.Windows.Application
     private static bool ApplyCommandLine(AppSettings settings, string[] args)
     {
         bool overridden = false;
-        foreach (string item in args.Where((string arg) => arg.StartsWith("--serial=", StringComparison.OrdinalIgnoreCase)))
+        // test hook: --serial=left:COM11 (not saved)
+        foreach (string serialArgument in args.Where(arg => arg.StartsWith("--serial=", StringComparison.OrdinalIgnoreCase)))
         {
-            int length = "--serial=".Length;
-            string[] parts = item.Substring(length, item.Length - length).Split(':');
+            string[] parts = serialArgument["--serial=".Length..].Split(':');
             if (parts.Length == 2)
             {
-                HandSettings obj = (parts[0].Equals("left", StringComparison.OrdinalIgnoreCase) ? settings.Left : settings.Right);
-                obj.Connection = ConnectionType.Serial;
-                obj.SerialPort = parts[1];
+                HandSettings hand = parts[0].Equals("left", StringComparison.OrdinalIgnoreCase) ? settings.Left : settings.Right;
+                hand.Connection = ConnectionType.Serial;
+                hand.SerialPort = parts[1];
                 Log.Info($"Test override: {parts[0]} glove on serial {parts[1]} (settings won't be saved this session)");
                 overridden = true;
             }
@@ -127,23 +127,13 @@ public partial class App : System.Windows.Application
         {
             return overridden;
         }
-        object obj2;
-        if (!simulate.Contains('='))
-        {
-            obj2 = "both";
-        }
-        else
-        {
-            string current = simulate;
-            int length = simulate.IndexOf('=') + 1;
-            obj2 = current.Substring(length, current.Length - length);
-        }
-        string which = (string)obj2;
-        if ((which == "left" || which == "both") ? true : false)
+        // --simulate[=left|right|both]: simulated gloves, settings not saved
+        string which = simulate.Contains('=') ? simulate[(simulate.IndexOf('=') + 1)..] : "both";
+        if (which is "left" or "both")
         {
             settings.Left.Connection = ConnectionType.Simulated;
         }
-        if ((which == "right" || which == "both") ? true : false)
+        if (which is "right" or "both")
         {
             settings.Right.Connection = ConnectionType.Simulated;
         }

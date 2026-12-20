@@ -204,11 +204,11 @@ public sealed class HandSession : IDisposable
         int fingers = 0;
         for (int finger = 0; finger < 5; finger++)
         {
-            bool num = raw.SinMax[finger] > raw.SinMin[finger] && raw.CosMax[finger] > raw.CosMin[finger];
+            bool hasCircle = raw.SinMax[finger] > raw.SinMin[finger] && raw.CosMax[finger] > raw.CosMin[finger];
             ChannelSettings channel = Settings.Curl[finger];
-            float open = (channel.Invert ? channel.Max : channel.Min);
-            float closed = (channel.Invert ? channel.Min : channel.Max);
-            if (!num || Math.Abs(closed - open) < 0.001f)
+            float open = channel.Invert ? channel.Max : channel.Min;
+            float closed = channel.Invert ? channel.Min : channel.Max;
+            if (!hasCircle || Math.Abs(closed - open) < 0.001f)
             {
                 commands.Add($"ZCurl {finger} 0 0 0 0");
                 continue;
@@ -218,15 +218,8 @@ public sealed class HandSession : IDisposable
             int wrap = (int)Math.Round(raw.WrapAngle[finger].GetValueOrDefault() * 1000.0);
             commands.Add($"ZCurl {finger} {mode} {wrap} {(int)Math.Round(open * 1000f)} {(int)Math.Round(closed * 1000f)}");
             fingers++;
-            if (mode == 2)
-            {
-                int? num2 = Mixer.FirmwareTurnZero(finger);
-                if (num2.HasValue)
-                {
-                    int zero = num2.GetValueOrDefault();
-                    commands.Add($"ZZero {finger} {zero}");
-                }
-            }
+            if (mode == 2 && Mixer.FirmwareTurnZero(finger) is { } zero)
+                commands.Add($"ZZero {finger} {zero}");
             ChannelSettings splay = Settings.Splay[finger];
             commands.Add((Settings.SplayEnabled && splay.Max > splay.Min) ? $"ZSplay {finger} {ToRaw(splay.Min)} {ToRaw(splay.Max)} {ToRaw(splay.Center ?? ((splay.Min + splay.Max) / 2f))}" : $"ZSplay {finger} 1 0 0");
         }
@@ -246,15 +239,13 @@ public sealed class HandSession : IDisposable
     public async Task<bool> SendConfirmedAsync(string command, int attempts = 4, int timeoutMs = 500)
     {
         string[] parts = command.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        string result = parts[0];
-        string name = result.Substring(1, result.Length - 1).ToLowerInvariant();
-        string expected = ((name == "info") ? "Z:info" : ("Z:ok " + name));
-        int result2;
-        string finger = ((parts.Length > 1 && int.TryParse(parts[1], out result2)) ? parts[1] : null);
-        int attempt = 0;
-        while (attempt < attempts)
+        string name = parts[0][1..].ToLowerInvariant();
+        string expected = name == "info" ? "Z:info" : "Z:ok " + name;
+        // per-finger commands are confirmed with the finger number ("Z:ok circle 2")
+        string? finger = parts.Length > 1 && int.TryParse(parts[1], out _) ? parts[1] : null;
+        for (int attempt = 0; attempt < attempts; attempt++)
         {
-            while (_gloveReplies.TryDequeue(out result))
+            while (_gloveReplies.TryDequeue(out _))
             {
             }
             if (!Write(command + "\n"))
@@ -276,14 +267,13 @@ public sealed class HandSession : IDisposable
                     if (reply.StartsWith(expected))
                     {
                         string[] replyParts = reply.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                        if (finger == null || replyParts.Length < 3 || !int.TryParse(replyParts[2], out result2) || replyParts[2] == finger)
+                        if (finger == null || replyParts.Length < 3 || !int.TryParse(replyParts[2], out _) || replyParts[2] == finger)
                         {
                             return true;
                         }
                     }
                 }
             }
-            result2 = attempt++;
         }
         Log.Warn($"{Hand.ToDisplayName()}: glove never confirmed {command} ({attempts} tries)");
         return false;
@@ -296,32 +286,33 @@ public sealed class HandSession : IDisposable
         {
             return false;
         }
-        foreach (string command2 in commands)
+        foreach (string command in commands)
         {
-            if (!(await SendConfirmedAsync(command2)))
+            if (!await SendConfirmedAsync(command))
             {
-                Log.Warn(Hand.ToDisplayName() + ": calibration NOT fully applied - " + command2 + " didn't get through. The glove keeps its previous calibration until this succeeds.");
+                Log.Warn($"{Hand.ToDisplayName()}: calibration NOT fully applied - {command} didn't get through. The glove keeps its previous calibration until this succeeds.");
                 return false;
             }
         }
         Settings.GloveCurlOpen = new float?[5];
         Settings.GloveCurlClosed = new float?[5];
-        foreach (string item in commands.Where((string command) => command.StartsWith("ZCurl ")))
+        // remember the ends sent, so glove values can be mapped back and later edits apply live
+        foreach (string curlCommand in commands.Where(command => command.StartsWith("ZCurl ")))
         {
-            string[] parts2 = item.Split(' ');
-            int finger2 = int.Parse(parts2[1]);
-            if (!(parts2[2] == "0"))
+            string[] curlParts = curlCommand.Split(' ');
+            int curlFinger = int.Parse(curlParts[1]);
+            if (curlParts[2] != "0")
             {
-                Settings.GloveCurlOpen[finger2] = (float)int.Parse(parts2[4]) / 1000f;
-                Settings.GloveCurlClosed[finger2] = (float)int.Parse(parts2[5]) / 1000f;
+                Settings.GloveCurlOpen[curlFinger] = int.Parse(curlParts[4]) / 1000f;
+                Settings.GloveCurlClosed[curlFinger] = int.Parse(curlParts[5]) / 1000f;
             }
         }
         Settings.GloveSplayMin = new float?[5];
         Settings.GloveSplayCenter = new float?[5];
         Settings.GloveSplayMax = new float?[5];
-        foreach (string item2 in commands.Where((string command) => command.StartsWith("ZSplay ")))
+        foreach (string splayCommand in commands.Where(command => command.StartsWith("ZSplay ")))
         {
-            string[] parts = item2.Split(' ');
+            string[] parts = splayCommand.Split(' ');
             int finger = int.Parse(parts[1]);
             if (int.Parse(parts[3]) > int.Parse(parts[2]))
             {
@@ -840,32 +831,9 @@ public sealed class HandSession : IDisposable
         for (int finger = 0; finger < 5; finger++)
         {
             ChannelSettings channel = Settings.Curl[finger];
-            float? num = Settings.CurlFullMin[finger];
-            if (num.HasValue)
-            {
-                float min = num.GetValueOrDefault();
-                num = Settings.CurlFullMax[finger];
-                if (num.HasValue)
-                {
-                    float max = num.GetValueOrDefault();
-                    ChannelSettings channelSettings = channel;
-                    ChannelSettings channelSettings2 = channel;
-                    if (!(channel.Min <= channel.Max))
-                    {
-                        float min2 = max;
-                        float max2 = min;
-                        channelSettings.Min = min2;
-                        channelSettings2.Max = max2;
-                    }
-                    else
-                    {
-                        float max2 = min;
-                        float min2 = max;
-                        channelSettings.Min = max2;
-                        channelSettings2.Max = min2;
-                    }
-                }
-            }
+            // back to the full captured range, keeping the direction (Min > Max = this finger runs the other way)
+            if (Settings.CurlFullMin[finger] is { } fullMin && Settings.CurlFullMax[finger] is { } fullMax)
+                (channel.Min, channel.Max) = channel.Min <= channel.Max ? (fullMin, fullMax) : (fullMax, fullMin);
             Settings.Raw.OpenAngle[finger] = null;
             Settings.Raw.ClosedAngle[finger] = null;
         }
@@ -894,15 +862,8 @@ public sealed class HandSession : IDisposable
             ChannelSettings channel = Settings.Splay[finger];
             channel.Min = min;
             channel.Max = max;
-            float? center2 = channel.Center;
-            if (center2.HasValue)
-            {
-                float center = center2.GetValueOrDefault();
-                if (center <= min || center >= max)
-                {
-                    channel.Center = null;
-                }
-            }
+            if (channel.Center is { } center && (center <= min || center >= max))
+                channel.Center = null; // the old centre is outside the new range
             applied++;
         }
         Log.Info($"{Hand.ToDisplayName()}: splay range captured for {applied} fingers");
@@ -953,13 +914,10 @@ public sealed class HandSession : IDisposable
         {
             if (!Settings.CurlFullMin[finger].HasValue || !Settings.CurlFullMax[finger].HasValue)
             {
-                ref float? reference = ref Settings.CurlFullMin[finger];
-                ref float? reference2 = ref Settings.CurlFullMax[finger];
-                (float, float) tuple = FullRange(finger);
-                float? num = tuple.Item1;
-                float? num2 = tuple.Item2;
-                reference = num;
-                reference2 = num2;
+                // keep the full range from before the first set point, so Remove open/closed can go back to it
+                var (fullMin, fullMax) = FullRange(finger);
+                Settings.CurlFullMin[finger] = fullMin;
+                Settings.CurlFullMax[finger] = fullMax;
             }
             float average = recent.Average<(GloveFrame, GloveFrame)>(((GloveFrame Raw, GloveFrame Processed) entry) => entry.Raw.Curl[finger]);
             if (open)
@@ -974,10 +932,8 @@ public sealed class HandSession : IDisposable
             {
                 continue;
             }
-            double? num3 = Mixer.CurrentAngle(finger, Settings.Raw);
-            if (num3.HasValue)
+            if (Mixer.CurrentAngle(finger, Settings.Raw) is { } angle)
             {
-                double angle = num3.GetValueOrDefault();
                 if (open)
                 {
                     Settings.Raw.OpenAngle[finger] = angle;

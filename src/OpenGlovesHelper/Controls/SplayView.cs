@@ -110,64 +110,35 @@ public sealed class SplayView : FrameworkElement
     {
         FingerState state = Fingers[finger];
         DrawText(context, GloveFrame.FingerNames[finger], new Point(row.Left, row.Top + 4.0), 12.5, bold: true);
-        float? output2 = state.Output;
-        object text;
-        if (output2.HasValue)
-        {
-            float output = output2.GetValueOrDefault();
-            text = $"{output:+0.00;-0.00}";
-        }
-        else
-        {
-            text = "-";
-        }
-        DrawText(context, (string)text, new Point(row.Right - 44.0, row.Top + 4.0), 12.0, bold: false);
-        double trackTop = row.Top + 26.0;
-        Rect track = new Rect(row.Left, trackTop, row.Width - 8.0, 14.0);
+        string output = state.Output is { } outputValue ? outputValue.ToString("+0.00;-0.00", CultureInfo.InvariantCulture) : "-";
+        DrawText(context, output, new Point(row.Right - 44.0, row.Top + 4.0), 12.0, bold: false);
+
+        // the track spans -1..1, widened to fit the range, the capture and the live value
+        var track = new Rect(row.Left, row.Top + 26.0, row.Width - 8.0, 14.0);
         float low = Math.Min(-1f, Math.Min(state.Min, state.Capturing?.Min ?? 0f));
         float high = Math.Max(1f, Math.Max(state.Max, state.Capturing?.Max ?? 0f));
-        output2 = state.RawValue;
-        if (output2.HasValue)
+        if (state.RawValue is { } current)
         {
-            float current = output2.GetValueOrDefault();
-            float num = Math.Min(low, current);
-            float num2 = Math.Max(high, current);
-            high = num2;
-            low = num;
+            low = Math.Min(low, current);
+            high = Math.Max(high, current);
         }
+
+        double ToX(float value) => track.Left + (value - low) / (high - low) * track.Width;
+
         context.DrawRoundedRectangle(Palette.Surface, TrackPen, track, 7.0, 7.0);
         context.DrawRectangle(RangeBrush, null, new Rect(ToX(state.Min), track.Top, Math.Max(0.0, ToX(state.Max) - ToX(state.Min)), track.Height));
-        (float, float)? capturing2 = state.Capturing;
-        if (capturing2.HasValue)
-        {
-            (float, float) capturing = capturing2.GetValueOrDefault();
-            context.DrawRectangle(CaptureBrush, null, new Rect(ToX(capturing.Item1), track.Top, Math.Max(0.0, ToX(capturing.Item2) - ToX(capturing.Item1)), track.Height));
-        }
-        float center = state.Center ?? ((state.Min + state.Max) / 2f);
+        if (state.Capturing is { } capturing)
+            context.DrawRectangle(CaptureBrush, null, new Rect(ToX(capturing.Min), track.Top, Math.Max(0.0, ToX(capturing.Max) - ToX(capturing.Min)), track.Height));
+
+        float center = state.Center ?? (state.Min + state.Max) / 2f;
         context.DrawLine(CenterPen, new Point(ToX(center), track.Top - 4.0), new Point(ToX(center), track.Bottom + 4.0));
-        output2 = state.RawValue;
-        if (output2.HasValue)
-        {
-            float value2 = output2.GetValueOrDefault();
-            context.DrawEllipse(LiveBrush, null, new Point(ToX(value2), track.Top + track.Height / 2.0), 6.0, 6.0);
-        }
-        capturing2 = state.Capturing;
-        object obj;
-        if (capturing2.HasValue)
-        {
-            (float, float) progress = capturing2.GetValueOrDefault();
-            obj = $"capturing {progress.Item1:F2} … {progress.Item2:F2}";
-        }
-        else
-        {
-            obj = $"range {state.Min:F2} … {state.Max:F2}, centre {(state.Center is { } centre ? centre.ToString("F2", CultureInfo.InvariantCulture) : "not set (midpoint)")}";
-        }
-        string label = (string)obj;
+        if (state.RawValue is { } live)
+            context.DrawEllipse(LiveBrush, null, new Point(ToX(live), track.Top + track.Height / 2.0), 6.0, 6.0);
+
+        string label = state.Capturing is { } progress
+            ? $"capturing {progress.Min:F2} … {progress.Max:F2}"
+            : $"range {state.Min:F2} … {state.Max:F2}, centre {(state.Center is { } centre ? centre.ToString("F2", CultureInfo.InvariantCulture) : "not set (midpoint)")}";
         DrawText(context, label, new Point(row.Left, track.Bottom + 4.0), 10.5, bold: false);
-        double ToX(float value)
-        {
-            return track.Left + (double)((value - low) / (high - low)) * track.Width;
-        }
     }
 
     private static void DrawText(DrawingContext context, string text, Point at, double size, bool bold)

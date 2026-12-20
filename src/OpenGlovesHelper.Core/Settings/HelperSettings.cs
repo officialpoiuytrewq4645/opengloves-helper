@@ -125,7 +125,7 @@ public sealed class HandSettings
     public bool HapticsEnabled { get; set; }
 
     // Seconds without a packet before the glove is reported disconnected to SteamVR.
-    public float StaleTimeoutSeconds { get; set; } = 0.5f;
+    public float StaleTimeoutSeconds { get; set; } = 2f; // Bluetooth links pause for a few hundred ms now and then
 
     public ChannelSettings[] Curl { get; set; } = Enumerable.Range(0, 5).Select(_ => ChannelSettings.Unipolar()).ToArray();
     // The full range of motion from the last range capture (Curl Min/Max become narrower when Set open/closed is used;
