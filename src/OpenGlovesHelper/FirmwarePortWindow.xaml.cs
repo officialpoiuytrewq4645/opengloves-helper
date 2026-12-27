@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Windows;
+using System.Windows.Controls;
 using Microsoft.Win32;
 using OpenGlovesHelper.Core;
 using OpenGlovesHelper.Core.Firmware;
@@ -48,7 +49,7 @@ public partial class FirmwarePortWindow : Window
 
         try
         {
-            var result = FirmwarePorter.PortFolder(source, TemplateFolder, output);
+            var result = FirmwarePorter.PortFolder(source, TemplateFolder, output, (ConnectionCombo.SelectedItem as ComboBoxItem)?.Tag as string);
             _outputFolder = output;
             OpenFolderButton.IsEnabled = OpenReportButton.IsEnabled = true;
             ResultBox.Text = Summary(result, configFile, output);
@@ -65,6 +66,9 @@ public partial class FirmwarePortWindow : Window
         var builder = new StringBuilder();
         builder.AppendLine($"Read {configFile}");
         builder.AppendLine($"Wrote {Path.Combine(output, "lucidgloves-firmware")}");
+        builder.AppendLine();
+        builder.AppendLine($"Connection: {result.Generated.Value("COMMUNICATION") switch { "COMM_BLESERIAL" => "Bluetooth LE", "COMM_BTSERIAL" => "Bluetooth (classic)", _ => "USB" }}");
+        builder.AppendLine(FirmwarePorter.CustomCodeNote);
         builder.AppendLine();
         if (result.Findings.Count == 0) builder.AppendLine("No pin problems found.");
         foreach (var finding in result.Findings.OrderByDescending(finding => finding.Severity))

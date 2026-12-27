@@ -57,9 +57,11 @@ firmware commands, the log. Everything has hover help.
 
 **Moving to the helper firmware:** Home or setup step 2 > **Port my firmware...** > pick the folder of the firmware you
 flashed last. It copies your pins, connection, multiplexer, splay and force feedback settings, checks them for common
-mistakes (pins used twice, an output on an input-only pin, analog pins on ADC2 with Bluetooth on) and writes a ready
+mistakes (pins used twice, an output on an input-only pin, pin numbers written into the code) and writes a ready
 folder plus a report. Open `lucidgloves-firmware.ino` from it in the Arduino IDE, pick your board and port, Upload.
-Bluetooth LE builds need the NimBLE-Arduino library, force feedback needs ESP32Servo.
+You can switch the glove to Bluetooth LE, classic Bluetooth or USB while porting. Only settings are copied: changes made
+to the firmware's code aren't. The firmware needs the RunningMedian library, plus NimBLE-Arduino 2.x for Bluetooth LE
+and ESP32Servo for force feedback.
 
 Source: [lucidgloves fork, branch `helper-firmware`](https://github.com/officialpoiuytrewq4645/lucidgloves/tree/helper-firmware).
 
@@ -73,7 +75,6 @@ Source: [lucidgloves fork, branch `helper-firmware`](https://github.com/official
 | The glove resets or stops when the app connects (USB) | Settings: leave **DTR** and **RTS** off (ESP32 auto-reset circuits). |
 | Stock firmware with force feedback is laggy (about 1 update a second) | Settings: keep **Newline after each packet** on - that firmware waits for a line after every packet. |
 | A finger reads backwards | Setup step 2 **Backwards**, or Advanced > Tuning > Invert. |
-| Bluetooth glove fingers stuck at one value | Analog pins on ESP32 ADC2 (GPIO 0, 2, 4, 12-15, 25-27) don't read while Bluetooth is on. Use ADC1 pins (32-39); Port my firmware flags this. |
 | Something else | Advanced > Settings > **Export diagnostics bundle** and attach it to an issue. |
 
 ## Building

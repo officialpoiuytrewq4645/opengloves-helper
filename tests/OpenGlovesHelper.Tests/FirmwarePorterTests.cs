@@ -103,10 +103,10 @@ public class FirmwarePorterTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void FindsAdc2WithBluetoothAndOutputsOnInputOnlyPins()
+    public void FindsAdc2WithWifiAndOutputsOnInputOnlyPins()
     {
         string text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "firmware", "lucidvr-p5-Config.h"));
-        text = Regex.Replace(text, @"#define COMMUNICATION\s+COMM_SERIAL", "#define COMMUNICATION COMM_BTSERIAL");
+        text = Regex.Replace(text, @"#define COMMUNICATION\s+COMM_SERIAL", "#define COMMUNICATION COMM_WIFISERIAL");
         text = Regex.Replace(text, @"#define PIN_INDEX\s+39", "#define PIN_INDEX 25");
         text = Regex.Replace(text, @"#define PIN_THUMB_MOTOR\s+16", "#define PIN_THUMB_MOTOR 34");
         var findings = FirmwarePorter.CheckPins(FirmwareConfig.FromText("Config.h", text));
@@ -115,6 +115,46 @@ public class FirmwarePorterTests(ITestOutputHelper output)
         Assert.Contains(findings, finding => finding.Severity == PortSeverity.Warning && finding.Message.StartsWith("PIN_INDEX = GPIO25 is an ADC2 pin"));
         Assert.Contains(findings, finding => finding.Severity == PortSeverity.Error && finding.Message.StartsWith("PIN_THUMB_MOTOR = GPIO34"));
         Assert.Contains(findings, finding => finding.Message.Contains("GPIO34 is used by"));
+        Assert.Contains(findings, finding => finding.Severity == PortSeverity.Info && finding.Message.StartsWith("PIN_MENU_BTN = GPIO34"));
+    }
+
+    [Fact]
+    public void CustomPinsSurviveAMoveToBle()
+    {
+        // a real community glove: LucidVR main, Bluetooth classic, pots, own joystick/menu/calibrate pins
+        var source = Fixture("custom-pins-btserial-Config.h");
+        var result = FirmwarePorter.Port(source, Template, "COMM_BLESERIAL");
+        Assert.Equal("COMM_BLESERIAL", result.Generated.Value("COMMUNICATION"));
+        foreach (var define in source.Defines.Where(define => define.Name.StartsWith("PIN_") && define.Block == Esp32))
+            Assert.Equal(define.Value, result.Generated.Value(define.Name, Esp32));
+        Assert.Equal("4", result.Generated.Value("PIN_MENU_BTN", Esp32));
+        Assert.Equal("25", result.Generated.Value("PIN_JOY_X", Esp32));
+        Assert.Empty(result.Findings); // GPIO25 is ADC2, which only Wi-Fi blocks
+    }
+
+    [Theory]
+    [InlineData(null, "COMM_BTSERIAL")]
+    [InlineData("COMM_SERIAL", "COMM_SERIAL")]
+    [InlineData("COMM_BTSERIAL", "COMM_BTSERIAL")]
+    [InlineData("COMM_BLESERIAL", "COMM_BLESERIAL")]
+    public void ConnectionCanBeChosen(string? chosen, string expected) =>
+        Assert.Equal(expected, FirmwarePorter.Port(Fixture("custom-pins-btserial-Config.h"), Template, chosen).Generated.Value("COMMUNICATION"));
+
+    [Fact]
+    public void ReportsPinsHardCodedInTheCode()
+    {
+        string folder = Directory.CreateTempSubdirectory("hard-coded-pins-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "Main.cpp"),
+                "pinMode(32, INPUT_PULLUP);\n/* digitalRead(5)\n*/\npinMode(PIN_A_BTN, INPUT);\nif (digitalRead(18)) {}\n// analogRead(12)\n");
+            var finding = Assert.Single(FirmwarePorter.FindHardCodedPins(folder));
+            Assert.StartsWith("Main.cpp line 5 ", finding.Message);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
     }
 
     [Fact]

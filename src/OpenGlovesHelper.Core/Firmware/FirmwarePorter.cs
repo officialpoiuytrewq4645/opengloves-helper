@@ -6,7 +6,7 @@ namespace OpenGlovesHelper.Core.Firmware;
 public enum PortSeverity
 {
     Info,
-    Warning, // will probably work badly (ADC2 + Bluetooth, a pin used twice)
+    Warning, // will probably work badly (ADC2 + Wi-Fi, a pin used twice)
     Error,   // won't work (an output on an input-only pin)
 }
 
@@ -58,8 +58,12 @@ public static class FirmwarePorter
             .FirstOrDefault();
     }
 
-    public static PortResult Port(FirmwareConfig source, FirmwareConfig template)
+    /// <param name="communication">COMM_SERIAL, COMM_BTSERIAL or COMM_BLESERIAL; null keeps the source's connection.</param>
+    public static PortResult Port(FirmwareConfig source, FirmwareConfig template, string? communication = null)
     {
+        if (communication != null && !SupportedCommunication.Contains(communication))
+            throw new ArgumentException($"{communication} isn't available in the helper firmware", nameof(communication));
+
         var lines = new List<string>(template.Lines);
         var result = new PortResult { Source = source, Generated = template };
         var used = new HashSet<ConfigDefine>();
@@ -69,6 +73,11 @@ public static class FirmwarePorter
         {
             var match = source.Defines.FirstOrDefault(define => define.Name == target.Name && FirmwareConfig.SameBlock(define.Block, target.Block))
                         ?? (target.Block == "" ? null : source.Defines.FirstOrDefault(define => define.Name == target.Name && define.Block == "" && !source.Defines.Any(other => other.Name == target.Name && other.Block != "")));
+            if (match != null && target.Name == "COMMUNICATION" && communication != null)
+            {
+                used.Add(match);
+                match = match with { Value = communication };
+            }
             if (match != null && target.Name == "COMMUNICATION" && !SupportedCommunication.Contains(match.Value))
             {
                 used.Add(match);
@@ -149,10 +158,11 @@ public static class FirmwarePorter
     private static string Uncomment(string line) => Regex.Replace(line, @"^(\s*)//\s*#define", "$1#define");
 
     /// <summary>Copies the helper firmware folder to outputFolder with the ported config and a PORT_REPORT.md.</summary>
-    public static PortResult PortFolder(string sourceFolder, string templateFolder, string outputFolder)
+    public static PortResult PortFolder(string sourceFolder, string templateFolder, string outputFolder, string? communication = null)
     {
         string sourceConfig = FindConfigFile(sourceFolder) ?? throw new FileNotFoundException("No LucidGloves config (a file with #define COMMUNICATION and PIN_THUMB) in " + sourceFolder);
-        var result = Port(FirmwareConfig.Load(sourceConfig), FirmwareConfig.Load(Path.Combine(templateFolder, TemplateConfigFile)));
+        var result = Port(FirmwareConfig.Load(sourceConfig), FirmwareConfig.Load(Path.Combine(templateFolder, TemplateConfigFile)), communication);
+        result.Findings.AddRange(FindHardCodedPins(sourceFolder));
 
         // Arduino wants the sketch folder named after the main .ino
         string sketchFolder = Path.Combine(outputFolder, "lucidgloves-firmware");
@@ -165,11 +175,37 @@ public static class FirmwarePorter
         return result;
     }
 
+    public const string CustomCodeNote = "Only settings are copied. If you (or whoever made your firmware) changed the code itself, those changes aren't in the new firmware.";
+
+    // stock firmware has this one line; the helper firmware handles GPIO32 itself
+    private static readonly Regex StockPinLine = new(@"pinMode\s*\(\s*32\s*,");
+    private static readonly Regex HardCodedPin = new(@"\b(?:pinMode|digitalRead|digitalWrite|analogRead|analogWrite|ledcAttach|ledcAttachPin|attach)\s*\(\s*\d+\s*[,)]");
+
+    /// <summary>Pins written as plain numbers in the source's code instead of its settings: the port can't carry those over.</summary>
+    public static List<PortFinding> FindHardCodedPins(string sourceFolder)
+    {
+        var findings = new List<PortFinding>();
+        foreach (var path in Directory.EnumerateFiles(sourceFolder, "*.*", SearchOption.AllDirectories)
+                     .Where(path => Path.GetExtension(path).ToLowerInvariant() is ".ino" or ".cpp" or ".h"))
+        {
+            var lines = Regex.Replace(File.ReadAllText(path), @"/\*.*?\*/", comment => new string('\n', comment.Value.Count(character => character == '\n')), RegexOptions.Singleline).Split('\n');
+            for (int index = 0; index < lines.Length; index++)
+            {
+                string code = lines[index].Split("//")[0].Trim();
+                if (HardCodedPin.IsMatch(code) && !StockPinLine.IsMatch(code))
+                    findings.Add(new(PortSeverity.Warning, $"{Path.GetFileName(path)} line {index + 1} uses a pin number directly ({code}) - that isn't copied, check what it's for."));
+            }
+        }
+
+        return findings;
+    }
+
     public static string Report(PortResult result, string sourcePath)
     {
         var builder = new StringBuilder();
         builder.AppendLine("# Firmware port report").AppendLine();
         builder.AppendLine($"Settings taken from `{sourcePath}`, put into the OpenGloves Helper firmware.").AppendLine();
+        builder.AppendLine(CustomCodeNote).AppendLine();
         builder.AppendLine("## Problems");
         if (result.Findings.Count == 0) builder.AppendLine("None found.");
         foreach (var finding in result.Findings.OrderByDescending(finding => finding.Severity)) builder.AppendLine($"- **{finding.Severity}:** {finding.Message}");
@@ -199,7 +235,7 @@ public static class FirmwarePorter
 
         bool S3 = config.Find("ESP32S3", "") is { Enabled: true };
         string communication = config.Value("COMMUNICATION") ?? "";
-        bool wireless = communication is "COMM_BTSERIAL" or "COMM_BLESERIAL" or "COMM_WIFISERIAL";
+        bool wifi = communication == "COMM_WIFISERIAL"; // the ESP32's ADC2 is shared with the Wi-Fi radio (not with Bluetooth)
         bool multiplexer = IsTrue(config.Value("USING_MULTIPLEXER"));
         bool splay = IsTrue(config.Value("USING_SPLAY"));
         bool forceFeedback = IsTrue(config.Value("USING_FORCE_FEEDBACK"));
@@ -236,8 +272,10 @@ public static class FirmwarePorter
 
             if (output && !S3 && Esp32InputOnly.Contains(gpio))
                 findings.Add(new(PortSeverity.Error, $"{name} = GPIO{gpio}, but GPIO34-39 on an ESP32 are input-only - it can't drive anything."));
-            if (analog && wireless && (S3 ? Esp32S3Adc2 : Esp32Adc2).Contains(gpio))
-                findings.Add(new(PortSeverity.Warning, $"{name} = GPIO{gpio} is an ADC2 pin: ADC2 can't read while Bluetooth/Wi-Fi is on ({communication}). Use an ADC1 pin ({(S3 ? "GPIO1-10" : "GPIO32-39")}) or USB serial."));
+            if (name.EndsWith("_BTN") && !S3 && Esp32InputOnly.Contains(gpio))
+                findings.Add(new(PortSeverity.Info, $"{name} = GPIO{gpio}: GPIO34-39 have no built-in pull-up, so the button needs its own resistor to 3.3V. No button there? Set it to an unused pin (e.g. GPIO4), or it can press itself."));
+            if (analog && wifi && (S3 ? Esp32S3Adc2 : Esp32Adc2).Contains(gpio))
+                findings.Add(new(PortSeverity.Warning, $"{name} = GPIO{gpio} is an ADC2 pin: ADC2 can't read while Wi-Fi is on. Use an ADC1 pin ({(S3 ? "GPIO1-10" : "GPIO32-39")}) or a different connection."));
         }
 
         if (multiplexer && config.Value("PINS_MUX_SELECT", esp32) is { } select)

@@ -13,33 +13,41 @@
         <Border DockPanel.Dock="Top" Style="{StaticResource Card}">
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="170" />
+                    <ColumnDefinition Width="205" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
                     <RowDefinition />
                     <RowDefinition />
+                    <RowDefinition />
                 </Grid.RowDefinitions>
                 <TextBlock Text="1  Your firmware folder" VerticalAlignment="Center" FontWeight="SemiBold" />
                 <TextBox x:Name="SourceBox" Grid.Column="1" ToolTip="The folder with your .ino files (or Config.h)" />
                 <Button Grid.Column="2" Content="Browse…" Click="OnBrowseSource" Margin="0,2,0,2" ToolTip="Pick the folder of the firmware you flashed last" />
-                <TextBlock Grid.Row="1" Text="2  Save the new firmware in" VerticalAlignment="Center" FontWeight="SemiBold" />
-                <TextBox x:Name="OutputBox" Grid.Row="1" Grid.Column="1" ToolTip="A new folder is fine - it's created" />
-                <Button Grid.Row="1" Grid.Column="2" Content="Browse…" Click="OnBrowseOutput" Margin="0,2,0,2" ToolTip="Where the ported firmware goes" />
+                <TextBlock Grid.Row="1" Text="2  Connect the glove by" VerticalAlignment="Center" FontWeight="SemiBold" />
+                <ComboBox x:Name="ConnectionCombo" Grid.Row="1" Grid.Column="1" SelectedIndex="0" Margin="0,2,6,2" ToolTip="How the glove talks to the PC with the new firmware. Pick the same one in setup afterwards.">
+                    <ComboBoxItem Content="Same as your firmware" />
+                    <ComboBoxItem Content="Bluetooth LE" Tag="COMM_BLESERIAL" />
+                    <ComboBoxItem Content="Bluetooth (classic)" Tag="COMM_BTSERIAL" />
+                    <ComboBoxItem Content="USB" Tag="COMM_SERIAL" />
+                </ComboBox>
+                <TextBlock Grid.Row="2" Text="3  Save the new firmware in" VerticalAlignment="Center" FontWeight="SemiBold" />
+                <TextBox x:Name="OutputBox" Grid.Row="2" Grid.Column="1" ToolTip="A new folder is fine - it's created" />
+                <Button Grid.Row="2" Grid.Column="2" Content="Browse…" Click="OnBrowseOutput" Margin="0,2,0,2" ToolTip="Where the ported firmware goes" />
             </Grid>
         </Border>
 
         <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-            <Button x:Name="PortButton" Content="3  Port" Click="OnPort" ToolTip="Make the helper firmware with your settings and check it" />
+            <Button x:Name="PortButton" Content="4  Port" Click="OnPort" ToolTip="Make the helper firmware with your settings and check it" />
             <Button x:Name="OpenFolderButton" Content="Open the new firmware" Click="OnOpenOutput" IsEnabled="False" ToolTip="Show the ported firmware folder in Explorer" />
             <Button x:Name="OpenReportButton" Content="Full report" Click="OnOpenReport" IsEnabled="False" ToolTip="Everything that was copied, kept and flagged (PORT_REPORT.md)" />
         </WrapPanel>
 
         <Border DockPanel.Dock="Bottom" Style="{StaticResource Card}" Margin="0,8,0,0">
             <StackPanel>
-                <TextBlock Style="{StaticResource SectionTitle}" Text="4  Upload it" />
-                <TextBlock Style="{StaticResource Hint}" Text="Open lucidgloves-firmware.ino from the new folder in the Arduino IDE, pick your board (e.g. ESP32 Dev Module or FireBeetle-ESP32) and the glove's COM port, then Upload. Close this app's connection first (or unplug/replug) if the port is busy. BLE builds need the NimBLE-Arduino library; force feedback needs ESP32Servo." />
+                <TextBlock Style="{StaticResource SectionTitle}" Text="5  Upload it" />
+                <TextBlock Style="{StaticResource Hint}" Text="Open lucidgloves-firmware.ino from the new folder in the Arduino IDE, pick your board (e.g. ESP32 Dev Module or FireBeetle-ESP32) and the glove's COM port, then Upload. Close this app's connection first (or unplug/replug) if the port is busy. Libraries it needs: RunningMedian, plus NimBLE-Arduino 2.x for Bluetooth LE and ESP32Servo for force feedback. After uploading, pick the new connection in setup and calibrate in the app." />
             </StackPanel>
         </Border>
 

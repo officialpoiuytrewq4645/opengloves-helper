@@ -78,6 +78,29 @@ void requestRestPoseCapture(){
   restPoseCaptureRequested = true;
 }
 
+//LucidGloves' default pins put the menu button on GPIO34, which is also the middle finger. A pin that is read as
+//analog can't be a button too (it reads 0 = pressed), so the menu button is off when its pin is shared.
+bool menuPinIsFree(){
+  const int analogPins[] = {
+    PIN_THUMB, PIN_INDEX, PIN_MIDDLE, PIN_RING, PIN_PINKY,
+    #if FLEXION_MIXING == MIXING_SINCOS
+    PIN_THUMB_SECOND, PIN_INDEX_SECOND, PIN_MIDDLE_SECOND, PIN_RING_SECOND, PIN_PINKY_SECOND,
+    #endif
+    #if USING_SPLAY
+    PIN_THUMB_SPLAY, PIN_INDEX_SPLAY, PIN_MIDDLE_SPLAY, PIN_RING_SPLAY, PIN_PINKY_SPLAY,
+    #endif
+    #if !JOYSTICK_BLANK
+    PIN_JOY_X, PIN_JOY_Y,
+    #endif
+    #if USING_MULTIPLEXER
+    MUX_INPUT,
+    #endif
+  };
+  for (int analogPin : analogPins)
+    if (analogPin == PIN_MENU_BTN) return false;
+  return true;
+}
+
 void setupInputs(){
   prefs.begin("LucidGloves");
   //EPROM.begin(0x78 + 1);
@@ -95,6 +118,13 @@ void setupInputs(){
   pinMode(PIN_JOY_BTN, INPUT_PULLUP);
   pinMode(PIN_A_BTN, INPUT_PULLUP);
   pinMode(PIN_B_BTN, INPUT_PULLUP);
+
+  //without this, ESP32 core 3.x reads the pin as 0 = always pressed
+  if (menuPinIsFree()) pinMode(PIN_MENU_BTN, INPUT_PULLUP);
+
+  #if !TRIGGER_GESTURE
+  pinMode(PIN_TRIG_BTN, INPUT_PULLUP);
+  #endif
 
   #if !GRAB_GESTURE
   pinMode(PIN_GRAB_BTN, INPUT_PULLUP);

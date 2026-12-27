@@ -113,7 +113,7 @@ void setup() {
   
   Serial.begin(115200);
   #ifndef ESP32S3
-  pinMode(32, INPUT_PULLUP);
+  pinMode(32, INPUT); //no pull-up: 32 is often a finger sensor, and it would pull the reading up
   #endif
   pinMode(DEBUG_LED, OUTPUT);
   #ifdef NEOPIXEL 
@@ -263,7 +263,7 @@ void loop() {
     int* cosRawCopy = snapshot.cosRaw;
     int* splayRawCopy = snapshot.splayRaw;
     int* turnsCopy = snapshot.centiTurns;
-    bool menuButton = readButtons && getButton(PIN_MENU_BTN) != INVERT_MENU;
+    bool menuButton = readButtons && menuPinIsFree() && getButton(PIN_MENU_BTN) != INVERT_MENU;
 
     #if DEBUG_PLOT_FINGERPOS
       for (int i = 0; i < 7; i++){
