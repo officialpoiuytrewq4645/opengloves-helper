@@ -61,7 +61,7 @@ mistakes (pins used twice, an output on an input-only pin, pin numbers written i
 folder plus a report. Open `lucidgloves-firmware.ino` from it in the Arduino IDE, pick your board and port, Upload.
 You can switch the glove to Bluetooth LE, classic Bluetooth or USB while porting. Only settings are copied: changes made
 to the firmware's code aren't. The firmware needs the RunningMedian library, plus NimBLE-Arduino 2.x for Bluetooth LE
-and ESP32Servo for force feedback.
+and ESP32Servo for force feedback. It compiles on ESP32 Arduino core 3.x and 4.0.0 (Boards Manager > "esp32 by Espressif").
 
 Source: [lucidgloves fork, branch `helper-firmware`](https://github.com/officialpoiuytrewq4645/lucidgloves/tree/helper-firmware).
 
@@ -72,6 +72,7 @@ Source: [lucidgloves fork, branch `helper-firmware`](https://github.com/official
 | In games the fingers don't move / come from the controller | Setup step 4: pick the controller on that hand, tick **Gloves are the hands**. |
 | The glove keeps dropping out (Bluetooth) | Settings > **Disconnect after**: 2-3 s. Keep the glove close to the PC's Bluetooth adapter. |
 | The warning bar says the driver isn't loaded | SteamVR > Settings > Startup/Shutdown > Manage add-ons: turn **opengloves_helper** on, restart SteamVR. Still nothing: run the installer again with SteamVR closed. |
+| The firmware won't compile: `esp_adc_cal.h: No such file or directory` | Firmware 4.3.1 or older on ESP32 core 4.0.0. Update the app and port your firmware again, or install core 3.3.13 in the Boards Manager. |
 | The glove resets or stops when the app connects (USB) | Settings: leave **DTR** and **RTS** off (ESP32 auto-reset circuits). |
 | Stock firmware with force feedback is laggy (about 1 update a second) | Settings: keep **Newline after each packet** on - that firmware waits for a line after every packet. |
 | A finger reads backwards | Setup step 2 **Backwards**, or Advanced > Tuning > Invert. |

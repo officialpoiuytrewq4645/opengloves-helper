@@ -1,8 +1,8 @@
 # Builds a release: self-contained app + the SteamVR driver -> out\OpenGlovesHelper-Setup-<version>.exe (+ a zip).
-#   tools\build-release.ps1 -Version 0.9.2 [-DriverFolder <built opengloves_helper folder>]
+#   tools\build-release.ps1 -Version 0.9.3 [-DriverFolder <built opengloves_helper folder>]
 # The driver comes from the opengloves-helper-driver repo (build it there first: build-driver.bat).
 param(
-    [string] $Version = "0.9.2",
+    [string] $Version = "0.9.3",
     [string] $DriverFolder = "$PSScriptRoot\..\..\opengloves-driver\builds\ci-default\driver\opengloves_helper",
     [string] $InnoCompiler = "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
 )

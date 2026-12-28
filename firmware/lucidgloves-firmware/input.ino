@@ -1,4 +1,3 @@
-#include <esp_adc_cal.h>
 #include <Preferences.h>
 //#include <EEPROM.h>
 
@@ -41,9 +40,6 @@ Preferences prefs;
       RunningMedian(INTERFILTER_SAMPLES)
   };
 #endif
-
-#define DEFAULT_VREF 1100
-esp_adc_cal_characteristics_t *adc_chars;
 
 byte selectPins[] = {PINS_MUX_SELECT};
 

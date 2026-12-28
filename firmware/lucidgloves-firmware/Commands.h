@@ -3,7 +3,7 @@
 //helper/driver never mistake them for finger data. Everything else is force feedback / haptics.
 
 
-#define FIRMWARE_VERSION "4.3.1-helper"
+#define FIRMWARE_VERSION "4.3.2-helper"
 #define COMMAND_BUFFER_SIZE 224 //raw packets with turn counts are ~190 chars
 
 volatile bool rawMode = false;          //send raw sensor readings instead of processed finger positions
